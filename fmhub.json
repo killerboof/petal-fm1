@@ -1,0 +1,9 @@
+{
+  "what": "An Ableton Live controller: PLAY and REC run Live's transport, the knobs follow the selected device, tracks and scenes step and launch, key and tempo stay in sync. It plays chords from eleven buttons you shape, a bass line and Euclidean drums, each on its own MIDI channel. MIDI only.",
+  "author": "Christian Lunn",
+  "kinds": [
+    "other"
+  ],
+  "image": "docs/card.png",
+  "color": "#FF8AB0"
+}
