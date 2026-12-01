@@ -4,6 +4,7 @@
   "kinds": [
     "other"
   ],
+  "cheat": "https://github.com/killerboof/petal-fm1/blob/petal/docs/CHEATSHEET.md",
   "image": "docs/card.png",
   "color": "#FF8AB0",
   "verify": "hub-b28f858c"
