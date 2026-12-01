@@ -1,0 +1,74 @@
+<p align="center"><img src="images/hero.png" alt="PETAL: your FM-1, wired into Ableton Live" width="100%"></p>
+
+# PETAL cheat sheet
+
+**The Ableton Live controller for your FM-1.** Chords on channel 1, bass on 2, drums on 10. Everything here is on the FM-1 itself; the Live parts need the [PETAL Remote Script](../README.md#set-up-ableton-live) and **Live link** on.
+
+<img src="images/control-map.png" alt="Control map: which FM-1 control does what in Ableton Live" width="100%">
+
+## The keys (Top Lock, the default)
+
+| Keys | Do |
+|---|---|
+| **Black keys** | 11 chord buttons: M6 M7 M9 · s2 s4 · m6 m7 m9 · M m · **HOLD** |
+| Tap a black key | it latches (lit); tap again: single notes |
+| Hold two or more | they combine (the type held most wins, matching added notes join) |
+| HOLD (last black key) | the chord keeps sounding after you let go; tap again to end |
+| **White keys** | the notes of your key and scale, the tonic on C4's key |
+| LFO tap / hold | Lock on or off / mod wheel |
+| OCT− · OCT+ | octave down / up |
+| ENV hold · ENV ×2 | sustain · sustain locked |
+| REC | all notes off (Live link On+PLAY: tap = Live's Record, hold = all notes off) |
+| PLAY | PETAL's drums (Live link On+PLAY: Live's play / stop) |
+
+## Pages
+
+| Button | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | SELECT |
+|---|---|---|---|---|---|---|
+| **HOME** | Play | CC | CC | CC | CC | knob bank A to D, then LIVE |
+| **SEL** | Keys 1 | Key | Scale (27) | Algorithm | Quantize | next page |
+| SEL again | Chord editor | Type | Adds | Inversion / Auto | Bass note | picks the button |
+| SEL again | Voice & bass | Bass | Bass octave | Voicing | Button octave | next page |
+| **ARP** | Perform | Mode | Rate (strum: speed) | Octaves | Gate | latch |
+| **SEQ** | Drums | Steps | Hits | Rotate | Note | track |
+| **EDIT** | MIDI 1 | Chord program | Bass program | Bass channel | Drum channel | next page |
+| | MIDI 2 · Ableton Live | Keys channel | Record tight | **Live link** | Swing | next page |
+| | MIDI 3 · Drums | Kick velocity | Snare velocity | Hat velocity | Tom velocity | next page |
+| **GLO** | Setup | Tempo | Clock | MASTER | Glow | next page |
+
+On the Play page: **FX** tap steps the knob banks too; **FX hold** + a knob sets that knob's CC. Each bank's four knobs send CCs you can MIDI-map in Live; MASTER sends volume (CC 7).
+
+## The LIVE knob bank
+
+Turn **SELECT** past bank D on the Play page (Live link on):
+
+| Control | In Ableton Live |
+|---|---|
+| KNOB 1 to 4 | the selected device's first four parameters (names and values on screen) |
+| PRESETS | select track |
+| ALGORITHM | select scene |
+| SAVE | launch the selected scene |
+
+## Chords, in detail
+
+| Setting (chord editor) | Choices |
+|---|---|
+| Type | major, minor, dim, aug, sus2, sus4, power, none |
+| Adds | 19 sets of added notes, up to 13ths |
+| Inversion | 0 to 3, or **Auto**: the inversion nearest the last chord |
+| Bass note | root, 2nd, 3rd or 4th chord tone (slash chords) |
+| Voicing (next page) | Close, Drop 2, Drop 3, Drop 2+4, Spread, Open, Wide |
+
+**Algorithm:** Top (white keys = scale, black = chord buttons), Side (F#3 G#3 A#3 = Maj Min Dim; F3 G3 A3 B3 = s2 s4 +7 +9; roots from C4), each with a Lock version. **Quantize:** Off (chromatic), Basic (roots in the scale), Full (the chords too).
+
+**Perform modes:** Up, Down, Up-down, Up-down 2, Random, Order, Repeat, Strum up, Strum down.
+
+## Ableton Live setup
+
+1. Live: Settings, Link, Tempo & MIDI: Control Surface **PETAL**, Input and Output the FM-1; MIDI Ports: Remote on, Track on (in), Sync on (out) to follow Live's tempo.
+2. Three MIDI tracks from the FM-1: Chords ch 1, Bass ch 2, Drums ch 10 (Drum Rack: kick C1, snare D1, hat F#1, tom A1).
+3. FM-1: **EDIT**, page *Ableton Live*, **KNOB 3 = On+PLAY**; **GLO**, KNOB 2 Clock = External. The LIVE tag turns green.
+
+**Stuck?** Hold **REC** while switching on for update mode. More in the [README](../README.md#troubleshooting).
+
+<sub>PETAL is not affiliated with Ableton or M-VAVE. Ableton and Live are trademarks of Ableton AG.</sub>
