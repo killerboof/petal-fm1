@@ -6,5 +6,5 @@ tap GLO
 wait 300
 said Setup page
 where
-said Setup page: Tempo 120, Clock internal and sent out, Seq ch 10, Glow Low. USB in 0, out
+said Setup page: Tempo 96, Clock internal and sent out, Master CC 7 volume, Glow Low. USB in 0, out
 unsaid Bluetooth

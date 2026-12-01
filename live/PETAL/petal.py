@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""PETAL Remote Script: the key and scale both ways, the Live bank (the selected device's first four parameters),
+track and scene selection, scene launch and play / stop, with names and values sent back to the FM-1's screen.
+
+The protocol (PETAL firmware, app/chord/petal_chord.c):
+  F0 7D 50 54 01 root lo hi F7   FM-1 -> Live: PETAL's key (root 0..11; the scale as 12 interval bits, lo bits 0..6)
+  F0 7D 50 54 02 root lo hi F7   Live -> FM-1: Live's key
+  F0 7D 50 54 03 i text F7       Live -> FM-1: a name (0..3 the parameters, 4 track, 5 device, 6 scene)
+  F0 7D 50 54 04 F7              FM-1 -> Live: hello; Live answers with its key, the names and the values
+  channel 16: CC 102..105 the Live bank's knobs (both ways, absolute), 106 track and 107 scene (65 next, 63 back),
+              108 = 127 launch the scene selected, 109 = 127 play / stop, 110 = 127 record (arms the selected track if
+              none is, Record on, plays) or, recording, Record off
+"""
+from __future__ import absolute_import
+
+import Live
+from _Framework.ControlSurface import ControlSurface
+
+SX = (0xF0, 0x7D, 0x50, 0x54)
+CH = 15
+CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC = 102, 106, 107, 108, 109, 110
+
+# Live 11's scale names (song.scale_name) with their intervals: for Live 11, which has no scale_intervals, and for
+# setting Live's scale by name. Live 12 reads and checks the intervals themselves.
+SCALES = [
+    ("Major", (0, 2, 4, 5, 7, 9, 11)), ("Minor", (0, 2, 3, 5, 7, 8, 10)), ("Dorian", (0, 2, 3, 5, 7, 9, 10)),
+    ("Mixolydian", (0, 2, 4, 5, 7, 9, 10)), ("Lydian", (0, 2, 4, 6, 7, 9, 11)), ("Phrygian", (0, 1, 3, 5, 7, 8, 10)),
+    ("Locrian", (0, 1, 3, 5, 6, 8, 10)), ("Whole Tone", (0, 2, 4, 6, 8, 10)),
+    ("Half-whole Dim.", (0, 1, 3, 4, 6, 7, 9, 10)), ("Whole-half Dim.", (0, 2, 3, 5, 6, 8, 9, 11)),
+    ("Minor Blues", (0, 3, 5, 6, 7, 10)), ("Minor Pentatonic", (0, 3, 5, 7, 10)),
+    ("Major Pentatonic", (0, 2, 4, 7, 9)), ("Harmonic Minor", (0, 2, 3, 5, 7, 8, 11)),
+    ("Melodic Minor", (0, 2, 3, 5, 7, 9, 11)), ("Super Locrian", (0, 1, 3, 4, 6, 8, 10)),
+    ("Bhairav", (0, 1, 4, 5, 7, 8, 11)), ("Hungarian Minor", (0, 2, 3, 6, 7, 8, 11)),
+    ("Minor Gypsy", (0, 1, 4, 5, 7, 8, 10)), ("Hirojoshi", (0, 2, 3, 7, 8)), ("In-Sen", (0, 1, 5, 7, 10)),
+    ("Iwato", (0, 1, 5, 6, 10)), ("Kumoi", (0, 2, 3, 7, 9)), ("Pelog", (0, 1, 3, 4, 7, 8)),
+    ("Spanish", (0, 1, 3, 4, 5, 6, 8, 10)),
+]
+
+
+def mask_of(intervals):
+    m = 0
+    for i in intervals:
+        m |= 1 << (int(i) % 12)
+    return m
+
+
+def ascii7(s, n=16):
+    return [c if 0x20 <= c < 0x7F else 0x3F for c in (ord(ch) for ch in (s or "")[:n])]
+
+
+class Petal(ControlSurface):
+    def __init__(self, c_instance):
+        ControlSurface.__init__(self, c_instance)
+        with self.component_guard():
+            self._key_sent = None          # the key last sent to the FM-1 (root, mask): no echo either way
+            self._names_sent = None
+            self._vals_sent = [None] * 4
+            self._linked = False
+            self.show_message("PETAL: waiting for the FM-1 (MIDI page 2, Live link On)")
+
+    # ---- MIDI from the FM-1
+    def build_midi_map(self, midi_map_handle):
+        ControlSurface.build_midi_map(self, midi_map_handle)
+        for cc in range(CC0, CC_REC + 1):
+            Live.MidiMap.forward_midi_cc(self._c_instance.handle(), midi_map_handle, CH, cc)
+
+    def receive_midi(self, midi_bytes):
+        if len(midi_bytes) == 3 and midi_bytes[0] == (0xB0 | CH):
+            if midi_bytes[1] >= CC_TRACK:      # (the knobs' values are too many to log)
+                self.log_message("PETAL: CC %d = %d" % (midi_bytes[1], midi_bytes[2]))
+            self._cc(midi_bytes[1], midi_bytes[2])
+        else:
+            ControlSurface.receive_midi(self, midi_bytes)
+
+    def handle_sysex(self, midi_bytes):
+        b = tuple(midi_bytes)
+        if b[:4] != SX or len(b) < 6:
+            return ControlSurface.handle_sysex(self, midi_bytes)
+        cmd = b[4]
+        self.log_message("PETAL: SysEx %02X from the FM-1" % cmd)
+        if cmd == 0x04:                    # hello: the FM-1 is there
+            self._linked = True
+            self._key_sent = self._names_sent = None
+            self._vals_sent = [None] * 4
+            self.show_message("PETAL linked")
+            self._sync_out(force=True)
+        elif cmd == 0x01 and len(b) >= 9:  # PETAL's key
+            self._linked = True
+            root, mask = b[5] % 12, b[6] | (b[7] & 0x1F) << 7
+            self._set_live_key(root, mask)
+            self._key_sent = (root, mask)  # Live now has it: nothing to send back
+
+    def _cc(self, cc, v):
+        song = self.song()
+        if CC0 <= cc < CC0 + 4:
+            p = self._params()[cc - CC0]
+            if p is not None and p.is_enabled:
+                lo, hi = p.min, p.max
+                x = lo + (hi - lo) * v / 127.0
+                p.value = float(round(x)) if p.is_quantized else x
+                self._vals_sent[cc - CC0] = v
+        elif cc == CC_TRACK:
+            self._step(song.visible_tracks, song.view.selected_track, 1 if v >= 64 else -1, "selected_track")
+        elif cc == CC_SCENE:
+            self._step(song.scenes, song.view.selected_scene, 1 if v >= 64 else -1, "selected_scene")
+        elif cc == CC_LAUNCH and v:
+            song.view.selected_scene.fire()
+        elif cc == CC_PLAY and v:
+            if song.is_playing:
+                song.stop_playing()
+            else:
+                song.start_playing()
+        elif cc == CC_REC and v:           # REC: record now (arm a track if none is, Record on, play), or stop recording
+            self._record(song)
+
+    def _record(self, song):
+        if song.record_mode:
+            song.record_mode = False       # recording: Record off, Live keeps playing
+            self.show_message("PETAL: recording off")
+            self.log_message("PETAL: REC: record off")
+            return
+        armable = [t for t in song.tracks if getattr(t, "can_be_armed", False)]
+        if armable and not any(t.arm for t in armable):
+            t = song.view.selected_track
+            if getattr(t, "can_be_armed", False):
+                t.arm = True               # nothing armed: the track selected
+            else:
+                armable[0].arm = True      # (a return or master track selected: the first that can be)
+        song.record_mode = True
+        if not song.is_playing:
+            song.start_playing()
+        self.show_message("PETAL: recording")
+        self.log_message("PETAL: REC: armed %s, record on, playing" % ([t.name for t in armable if t.arm],))
+
+    def _step(self, items, current, d, attr):
+        items = list(items)
+        if not items:
+            return
+        i = items.index(current) if current in items else 0
+        setattr(self.song().view, attr, items[max(0, min(len(items) - 1, i + d))])
+
+    # ---- Live's key
+    def _live_key(self):
+        song = self.song()
+        root = int(getattr(song, "root_note", 0)) % 12
+        ivs = getattr(song, "scale_intervals", None)   # Live 12
+        if ivs is None:
+            name = getattr(song, "scale_name", "Major")
+            ivs = dict(SCALES).get(name, (0, 2, 4, 5, 7, 9, 11))
+        return root, mask_of(ivs)
+
+    def _set_live_key(self, root, mask):
+        song = self.song()
+        song.root_note = root
+        before = getattr(song, "scale_name", None)
+        for name, ivs in SCALES:           # a scale Live knows with the same intervals
+            if mask_of(ivs) == mask:
+                try:
+                    song.scale_name = name
+                except Exception:          # (a name this Live does not have)
+                    continue
+                got = getattr(song, "scale_intervals", None)
+                if got is None or mask_of(got) == mask:
+                    self.show_message("PETAL: key from the FM-1, " + name)
+                    return
+        if before is not None:             # none matched: the root only, Live's scale kept
+            try:
+                song.scale_name = before
+            except Exception:
+                pass
+        self.show_message("PETAL: root from the FM-1 (its scale is not one of Live's)")
+
+    # ---- the FM-1's screen and knobs, kept up to date (Live calls this about ten times a second)
+    def update_display(self):
+        ControlSurface.update_display(self)
+        if self._linked:
+            self._sync_out(force=False)
+
+    def _params(self):
+        dev = self.song().view.selected_track.view.selected_device
+        ps = list(dev.parameters)[1:5] if dev is not None else []   # (parameters[0] is Device On)
+        return ps + [None] * (4 - len(ps))
+
+    def _sync_out(self, force):
+        song = self.song()
+        key = self._live_key()
+        if force or key != self._key_sent:
+            self._key_sent = key
+            r, m = key
+            self._send_midi(SX + (0x02, r, m & 0x7F, (m >> 7) & 0x1F, 0xF7))
+        ps = self._params()
+        dev = song.view.selected_track.view.selected_device
+        names = [p.name if p is not None else "" for p in ps] + [
+            song.view.selected_track.name, dev.name if dev is not None else "", song.view.selected_scene.name]
+        if force or names != self._names_sent:
+            self._names_sent = names
+            self._vals_sent = [None] * 4
+            for i, n in enumerate(names):
+                self._send_midi(SX + (0x03, i) + tuple(ascii7(n)) + (0xF7,))
+        for i, p in enumerate(ps):
+            v = 0 if p is None or p.max == p.min else int(round((p.value - p.min) * 127.0 / (p.max - p.min)))
+            v = max(0, min(127, v))
+            if force or v != self._vals_sent[i]:
+                self._vals_sent[i] = v
+                self._send_midi((0xB0 | CH, CC0 + i, v))
+
+    def disconnect(self):
+        self.show_message("PETAL: disconnected")
+        ControlSurface.disconnect(self)
+
+    def suggest_input_port(self):
+        return "PETAL FM-1"
+
+    def suggest_output_port(self):
+        return "PETAL FM-1"

@@ -1,3 +1,6 @@
+# PETAL starts at 96 BPM; this checks timing written for 120
+tap GLO
+spin K1 24
 # FX held on Play: KNOB 1-4 set the bank's CC numbers (no bank change); settings survive a restart,
 # Bluetooth does not; glow
 press FX

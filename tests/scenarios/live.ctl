@@ -1,0 +1,283 @@
+# PETAL 0.3 for Ableton Live: the clock heard drives the chord engine; Record tight; the keys channel; drum
+# velocity; the Live link (SysEx key sync both ways, the Live bank). Chords ch 1, bass ch 2.
+fixed
+wait 300
+# ---- the clock: Setup KNOB 2 to External; 50 ticks 21 ms apart (about 119 BPM): the chord engine follows
+tap GLO
+spin K2 2
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+midi USB F8 00 00
+wait 21
+# (each simulated tick is the 21 ms wait and the command itself: about 23 ms, 109 BPM)
+expect ext_bpm >100
+expect ext_bpm <125
+wait 30
+expect cr_bpm >100
+expect cr_bpm <125
+# the clock stops: back to the Setup tempo after a second
+wait 1100
+expect ext_bpm 0
+wait 30
+expect cr_bpm 96
+spin K2 -2
+out
+# ---- Record tight (MIDI page 2, KNOB 2): a strum plays the chord at once (M latched, C4's key: C3 E3 G3)
+tapkey b8
+tap ARP
+spin K1 8
+expect pf_mode 8
+tap EDIT
+spin SELECT 1
+spin K2 1
+out
+key w4 down
+wait 2
+expect_out USB 90 3C 64
+expect_out USB 90 40 64
+expect_out USB 90 43 64
+key w4 up
+wait 50
+spin K2 -1
+tap ARP
+spin K1 -8
+out
+# ---- the keys channel (MIDI page 2, KNOB 1 to 3): the key pressed, as played (C4), on channel 3
+tap EDIT
+spin K1 3
+key w4 down
+wait 20
+expect_out USB 92 3C 64
+expect_out USB 90 40 64
+key w4 up
+wait 20
+expect_out USB 82 3C 00
+spin K1 -3
+tapkey b8
+out
+# ---- the drums (MIDI page 3): the kick at velocity 80
+spin SELECT 1
+spin K1 -20
+tap SEQ
+spin K2 4
+tap PLAY
+wait 60
+expect_out USB 99 24 50
+tap PLAY
+out
+tap HOME
+out
+# ---- the Live link (MIDI page 2, KNOB 3): hello, then the key (C major: intervals 0 2 4 5 7 9 11 = 0x35 0x15)
+tap EDIT
+spin SELECT 1
+spin SELECT 1
+sysex_out
+spin K3 1
+expect_sysex F0 7D 50 54 04 F7
+expect_sysex F0 7D 50 54 01 00 35 15 F7
+sysex_out
+# Live sends D dorian (intervals 0 2 3 5 7 9 10 = 0x2D 0x0D): PETAL takes it, and sends nothing back
+sysex F0 7D 50 54 02 02 2D 0D F7
+wait 30
+expect root 2
+expect scale 4
+expect live_seen 1
+sysex_out
+wait 50
+# a name and a value from Live
+sysex F0 7D 50 54 03 00 43 75 74 6F 66 66 F7
+expect live_name0 1
+midi USB BF 66 40
+expect live_val0 64
+# the Live bank (Play page, after D): KNOB 1 sends CC 102 on channel 16; PRESETS the track, ALGORITHM the scene,
+# SAVE launches, PLAY is Live's transport (not the drums)
+tap HOME
+spin SELECT 1
+spin SELECT 1
+spin SELECT 1
+spin SELECT 1
+expect live_bank 1
+out
+spin K1 2
+expect_out USB BF 66 42
+expect live_val0 66
+spin PRESET 1
+expect_out USB BF 6A 41
+spin ALGO -1
+expect_out USB BF 6B 3F
+tap SAVE
+expect_out USB BF 6C 7F
+tap PLAY
+expect_out USB BF 6D 7F
+expect_no_out USB FA 00 00
+expect playing 0
+wait 30
+shot live-bank.png
+# the key changed here goes to Live: E (root 4), dorian
+tap SEL
+spin K1 1
+spin K1 1
+wait 30
+expect root 4
+expect_sysex F0 7D 50 54 01 04 2D 0D F7
+sysex_out
+# a new USB session (the computer again): hello and the key again
+usb unplug
+wait 50
+usb plug
+wait 50
+expect_sysex F0 7D 50 54 04 F7
+expect_sysex F0 7D 50 54 01 04 2D 0D F7
+# On + PLAY (KNOB 3 once more): PLAY/STOP is Live's transport on any page; the drums do not start here
+tap EDIT
+spin K3 1
+expect live_link 2
+tap HOME
+spin SELECT -1
+expect live_bank 0
+out
+tap PLAY
+expect_out USB BF 6D 7F
+expect_no_out USB FA 00 00
+expect playing 0
+tap SEQ
+out
+tap PLAY
+expect_out USB BF 6D 7F
+expect playing 0
+# REC tapped: Live's Record (CC 110), no notes cut; REC held (800 ms): all notes off, not Record
+tap HOME
+tapkey b8
+key w4 down
+wait 20
+out
+tap REC
+expect_out USB BF 6E 7F
+expect_no_out USB B0 7B 00
+expect chord_notes 3
+out
+press REC
+wait 900
+expect_out USB B0 7B 00
+expect chord_notes 0
+release REC
+expect_no_out USB BF 6E 7F
+key w4 up
+tapkey b8
+tap EDIT
+spin K3 -1
+expect live_link 1
+# the link On (not PLAY): REC is all notes off at once
+out
+tap REC
+expect_out USB B0 7B 00
+expect_no_out USB BF 6E 7F
+# the link on (not PLAY): PLAY starts PETAL's own drums again
+tap SEQ
+out
+tap PLAY
+expect_no_out USB BF 6D 7F
+expect playing 1
+tap PLAY
+# the link off: Live's frames are ignored
+tap EDIT
+spin K3 -1
+sysex F0 7D 50 54 02 00 35 15 F7
+wait 30
+expect root 4

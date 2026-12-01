@@ -3,13 +3,14 @@
 /* Ctl in fm1-base's host simulator (host/plat_host.c, which includes app.c and so this): Ctl's checks for "expect",
  * its commands, a reboot and the screen reader's dump. The keys' readings: fm1-base's lib/touch.c.
  *
- * Ctl's checks: voices sound view setup_pg touch last_vel at chan vel octave program synth_program dirty sustain
+ * Ctl's checks (PETAL's: layout lock bass_ch keys_voicing vsel key_mode perf_mode kpage vrot vstyle chord_NAME sounding
+ * chord_notes bass_notes cr_voices cr_pending type_lit type_backlit root_lit poly_at): voices sound view setup_pg touch last_vel at chan vel octave program synth_program dirty sustain
  * sus_lock playing bank tempo arp scale track patN muteN ccN valN, and clocks_out notes_out notes_on (since the
  * script's last "out"). Its command: fixed (Touch off: the keys at the fixed velocity, no aftertouch; Touch is on
  * by default, and scenarios about the notes tap too quickly to be sensed). */
 
 /* ------------------------------------------------------------ checks --- */
-static int out_count(int what)           /* since the script's last "out": 0 clocks, 1 note-ons, 2 notes still on */
+static int out_count(int what)           /* since the script's last "out": 0 clocks, 1 note-ons, 2 notes still on, 3 poly AT */
 {
     uint32_t i;
     int n = 0;
@@ -19,6 +20,8 @@ static int out_count(int what)           /* since the script's last "out": 0 clo
             n += st == 0xF8u;
         else if (what == 1)
             n += (int)on;
+        else if (what == 3)
+            n += (st & 0xF0u) == 0xA0u;
         else
             n += on ? 1 : (st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u ? -1 : 0;
     }
@@ -86,6 +89,82 @@ int app_expect(const char *what, int *got)
         g = out_count(1);
     else if (!strcmp(what, "notes_on"))
         g = out_count(2);
+    else if (!strcmp(what, "poly_at"))  /* poly aftertouch messages sent since the script's last "out" */
+        g = out_count(3);
+    else if (!strcmp(what, "type_backlit") || !strcmp(what, "type_lit")) {   /* the chord-block keys as the LEDs show
+                                                                            * them (after a frame): at mid / lit */
+        uint32_t t = type_keys() & (what[5] == 'l' ? lit_keys : mid_keys);
+        for (g = 0; t; t &= t - 1u)
+            g++;
+    }
+    else if (!strcmp(what, "root_lit")) {   /* root keys lit (held) */
+        uint32_t t = lit_keys & ~type_keys();
+        for (g = 0; t; t &= t - 1u)
+            g++;
+    }
+    else if (!strncmp(what, "chord_", 6) && strcmp(what, "chord_notes")) {   /* chord_Cm7: 1 if the chord shown is
+                                                                            * that (its short name) */
+        pc_disp_t d;
+        char t[24];
+        pc_display(&d);
+        b_name(t, &d);
+        g = !strcmp(t, what + 6);
+    }
+    else if (!strcmp(what, "sounding")) {   /* the chord shown is still sounding */
+        pc_disp_t d;
+        pc_display(&d);
+        g = d.sounding;
+    }
+    else if (!strcmp(what, "chord_notes") || !strcmp(what, "bass_notes")) {   /* notes the engine holds on, per stream
+                                                                            * (ChoralRoot's registry) */
+        int n, st = what[0] == 'c' ? PS_CHORD : PS_BASS;
+        for (g = 0, n = 0; n < 128; n++)
+            g += pc.cnt[st][n] > 0;
+    }
+    else if (!strcmp(what, "cr_voices"))      /* the chord notes the output holds (direct or for the arpeggiator) */
+        g = pc.ncur + pc.npool;
+    else if (!strcmp(what, "cr_pending"))     /* strummed notes still waiting */
+        g = pc.nsq;
+    else if (!strcmp(what, "swing"))
+        g = proj.swing;
+    else if (!strcmp(what, "ext_bpm"))
+        g = engine_ext_bpm();
+    else if (!strcmp(what, "cr_bpm"))         /* the tempo the arpeggiator runs at */
+        g = pc.bpm;
+    else if (!strcmp(what, "live_link"))   /* 0 off, 1 on, 2 on + PLAY (Live's transport) */
+        g = proj.live_link;
+    else if (!strcmp(what, "live_bank"))
+        g = ui.live_bank;
+    else if (!strcmp(what, "live_seen"))
+        g = pc.live_seen;
+    else if (!strncmp(what, "live_val", 8))
+        g = pc.live_val[(what[8] - '0') & 3];
+    else if (!strcmp(what, "live_name0"))
+        g = !strcmp(pc.live_name[0], "Cutoff");
+    else if (!strcmp(what, "root"))
+        g = proj.root;
+    else if (!strcmp(what, "algo"))           /* PETAL 0.4: 0 Top, 1 Top Lock, 2 Side, 3 Side Lock */
+        g = proj.cf.algo;
+    else if (!strcmp(what, "quantize"))
+        g = proj.cf.quantize;
+    else if (!strcmp(what, "lock"))
+        g = pc_locking();
+    else if (!strcmp(what, "sel"))            /* the button the Keys page edits */
+        g = pc.sel;
+    else if (!strcmp(what, "sel_type"))
+        g = pc_form(pc_sel())->type;
+    else if (!strcmp(what, "sel_add"))
+        g = pc_form(pc_sel())->add;
+    else if (!strcmp(what, "sel_inv"))
+        g = pc_form(pc_sel())->inv;
+    else if (!strcmp(what, "sel_style"))
+        g = *pc_vstyle(pc_sel());
+    else if (!strcmp(what, "bass_ch"))
+        g = proj.bass_ch;
+    else if (!strcmp(what, "pf_mode"))
+        g = proj.pf_mode;
+    else if (!strcmp(what, "kpage"))
+        g = ui.kpage;
     else if (!strncmp(what, "cc", 2))    /* ccN: knob N's controller number */
         g = proj.cc[proj.bank][atoi(what + 2) & 3];
     else if (!strncmp(what, "val", 3))   /* valN: knob N's value */

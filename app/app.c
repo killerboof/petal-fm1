@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Charles Vestal */
 /* CTL-1 on fm1-base: the app's unity build (compiled into fm1-base's, after the platform and its lib/touch.c) and
  * the glue between fm1-base's contract (app.h) and Ctl's parts: the settings (project.c), the engine (engine.c), the
- * UI (ui.c) and the GM synth (dsp/gm.c, its own -O2 unit). */
+ * UI (ui.c, with PETAL's chord engine) and the silent stand-in for the GM synth (dsp/gm_none.c: MIDI only). */
 #include "project.c"
 #include "engine.c"
 #include "ui.c"
@@ -48,6 +48,7 @@ void app_tick(void)
 {
     in_tick = 1;
     engine_tick();
+    pc_tick(plat_ms());                  /* PETAL: the chord engine's scheduler (strum, arp, pattern, harp) */
     in_tick = 0;
 }
 void app_ui_init(void)
@@ -61,16 +62,16 @@ void app_ui_init(void)
 void app_frame(void) { ui_frame(); }
 void app_input_only(void) { ui_input_only(); }
 void app_say(const char *a, const char *b) { ui_say(a, b); }
-void app_splash(void)                    /* ui.c's paper and ink */
+void app_splash(void)                    /* ui.c's Night Bloom: plum ground, petal pink underline */
 {
-    lcd_fill(0, 0, 240, 240, RGB(251, 248, 241));
-    cv_begin(240, 64, RGB(251, 248, 241));
+    lcd_fill(0, 0, 240, 240, RGB(27, 20, 36));
+    cv_begin(240, 64, RGB(27, 20, 36));
     {
         int32_t w = text_w(&FONT_L, APP_NAME);
-        cv_text((240 - w) / 2, 0, &FONT_L, APP_NAME, RGB(30, 43, 90));
-        cv_rect((240 - w) / 2, 37, w, 2, RGB(229, 72, 46));
+        cv_text((240 - w) / 2, 0, &FONT_L, APP_NAME, RGB(246, 236, 244));
+        cv_rect((240 - w) / 2, 37, w, 2, RGB(255, 138, 176));
         w = text_w(&FONT_S, APP_TAGLINE);
-        cv_text((240 - w) / 2, 44, &FONT_S, APP_TAGLINE, RGB(122, 128, 152));
+        cv_text((240 - w) / 2, 44, &FONT_S, APP_TAGLINE, RGB(166, 150, 186));
     }
     cv_blit(0, 92);
 }

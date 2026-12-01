@@ -1,74 +1,160 @@
-# CTL-1 for the M-VAVE FM-1
+<p align="center">
+  <img src="docs/images/hero.png" alt="PETAL: your FM-1, wired into Ableton Live" width="100%">
+</p>
 
-CTL-1 turns the M-VAVE FM-1 into a MIDI controller. The keys play notes, with velocity and aftertouch read
-from the keys themselves, in any scale with its chords under the black keys; the knobs send controllers in four banks; an arpeggiator and a four-track
-Euclidean drum sequencer run on its clock. Everything goes out over USB and Bluetooth, MIDI from the TRS jack
-is passed along, and the FM-1 plays it all on its own General MIDI sounds too, so it works with nothing connected.
+<p align="center">
+  <b>The Ableton Live controller for your FM-1.</b><br>
+  Free firmware for the M-VAVE FM-1 &nbsp;·&nbsp; Ableton Live 12 &nbsp;·&nbsp; USB and Bluetooth MIDI
+</p>
 
-![The Play page](docs/img/screen-play.png) ![The Keys page](docs/img/screen-keys.png) ![The Sequencer page](docs/img/screen-seq.png)
+<p align="center">
+  <a href="../../releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#control-map">Control map</a> &nbsp;·&nbsp;
+  <a href="#set-up-ableton-live">Live setup</a> &nbsp;·&nbsp;
+  <a href="#playing">Playing</a> &nbsp;·&nbsp;
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
 
-- **Try it in your browser** (no FM-1 needed): <https://charlesvestal.github.io/fm1-ctl/emu/>
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://charlesvestal.github.io/fm1-ctl/install/>
-- **Read the manual**: <https://charlesvestal.github.io/fm1-ctl/manual/> (source: [docs/MANUAL.md](docs/MANUAL.md))
-- **Download the firmware file**: [releases](https://github.com/charlesvestal/fm1-ctl/releases): `ctl-X.Y.fwsc` has
-  USB, TRS and Bluetooth MIDI, `ctl-usb-X.Y.fwsc` the same without Bluetooth
+---
 
-Installing it is at your own risk, though it's hard to get stuck: the web installer can put
-M-VAVE's own firmware back, and an FM-1 that fails to start twice comes up in a safe mode the
-installer can reach.
+PETAL turns a pocket keyboard into a Live controller. Start, stop and record from its buttons. Tweak the selected device from its knobs. Step through tracks, launch scenes, and keep your key and tempo in sync, with chords, bass and drums on their own MIDI channels.
 
-## In short
+- **Transport.** PLAY and REC run Live from any page; REC arms a track for you.
+- **Devices.** Four knobs follow the selected device, with its parameter names on the FM-1's screen.
+- **Session.** Pick tracks and scenes and launch them without touching the mouse.
+- **In sync.** Key and scale follow Live 12 both ways; tempo and start follow Live's sync.
+- **Three parts.** Chords, a bass line and drums, each on its own channel and track.
 
-| | |
+## Quick start
+
+<img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
+
+**1. Install the firmware.** Download **PETAL-0.4.4.zip** from [Releases](../../releases/latest), unzip it, and double-click **Install PETAL.command** (the first time, macOS may ask: right-click it, Open, Open). Chrome opens the installer: plug the FM-1 in by USB, press **Install**, allow MIDI.
+
+**2. Add the Remote Script.** Quit Live, then in Terminal:
+
+```sh
+cp -R ~/Downloads/PETAL-0.4.4/"Ableton Live Remote Script"/PETAL ~/Music/Ableton/"User Library"/"Remote Scripts"/
+```
+
+**3. Turn on the link.** Open Live and set it up as below. On the FM-1 press **EDIT**, turn **SELECT** to the *Ableton Live* page, and set **KNOB 3** to **On+PLAY**. The **LIVE** tag on the FM-1 turns green when Live answers.
+
+## Control map
+
+<img src="docs/images/control-map.png" alt="Control map: which FM-1 control does what in Ableton Live" width="100%">
+
+<details>
+<summary>Control map as text</summary>
+
+| FM-1 | In Ableton Live | When |
+|---|---|---|
+| PLAY | Play / stop | Live link On+PLAY, any page |
+| REC | Arm the selected track (if none is armed) and record; again: stop recording | Live link On+PLAY. Hold: all notes off |
+| PRESETS | Select track | On the LIVE knob bank |
+| ALGORITHM | Select scene | On the LIVE knob bank |
+| SAVE | Launch the selected scene | On the LIVE knob bank |
+| KNOB 1-4 | The selected device's first four parameters | On the LIVE knob bank |
+| KNOB 1-4 | 16 controllers for MIDI Map | Banks A to D |
+| Black keys | Chord buttons | Tap to latch, hold several to combine |
+| White keys | Notes in your key and scale | |
+| LFO | Lock on / off | Hold: mod wheel |
+
+**Getting to the LIVE knob bank:** on the Play page (HOME), turn SELECT past bank D, or tap FX until the screen says LIVE.
+
+</details>
+
+## Set up Ableton Live
+
+Open **Settings, Link, Tempo & MIDI**:
+
+| Setting | Value |
 |---|---|
-| Keys | Notes; with a scale, its notes on the white keys and its chords on the black keys |
-| KNOB 1–4 | The page's four values; on Play, four controllers in four banks |
-| HOME · SEL · ARP · SEQ · EDIT · GLO | The pages: Play, Keys, Arp, Sequencer, Sound, Setup |
-| SELECT | The page's own pages: the banks on Play, the tracks on the Sequencer |
-| ALGORITHM · PRESETS · MASTER | MIDI channel · program change (the sound follows) · volume |
-| FX | The next bank; held, KNOB 1–4 set its controller numbers |
-| ENV · LFO | Sustain (tap twice to lock) · mod wheel |
-| PLAY · REC · SAVE | Start / stop · panic · save |
-| OCT− / OCT+ | An octave down or up |
+| Control Surface | **PETAL** |
+| Input / Output | the FM-1 (*PETAL FM-1*, or an older name macOS remembers) |
+| MIDI Ports, In: FM-1 | **Track** on, **Remote** on |
+| MIDI Ports, Out: FM-1 | **Remote** on; **Sync** on if PETAL should follow Live's tempo |
 
-The [manual](https://charlesvestal.github.io/fm1-ctl/manual/) has the rest.
+Then make three MIDI tracks, each with **MIDI From** the FM-1 and **Monitor In**:
 
-### Screen reader
+| Track | Channel | Put on it |
+|---|---|---|
+| Chords | 1 | any synth |
+| Bass | 2 | a bass synth |
+| Drums | 10 | a Drum Rack |
 
-CTL-1 tells the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) what its screen shows,
-over USB: the page and its knobs, a knob's value as it turns (a controller with its name, "CC 74 cutoff
-64"), the channel and the program, the Sequencer's steps and mutes, the Touch settings, play and stop,
-and what each button did (the notes you play are not read out). Open the
-page in Chrome with the FM-1 plugged in; it speaks with its own voice, or hands the text to your
-computer's screen reader. The reader's messages stay between it and CTL-1: they are never passed on to
-Bluetooth.
+Save it as your default set (**Settings, File & Folder, Save Current Set as Default**) and every new set is ready to play. On the FM-1, set **GLO, KNOB 2 (Clock)** to **External** if you turned Sync on.
 
-## Building and testing
+## Playing
 
-CTL-1 is an app on [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a git submodule); clone with
-`--recursive`. The toolchain and prerequisites are in [BUILDING.md](BUILDING.md):
+<img src="docs/images/routing.png" alt="MIDI routing: chords on channel 1, bass on 2, drums on 10, keys optional" width="100%">
 
-```
-sh tests/run_tests.sh                                  # the app in the simulator, the emulator, the update path
-./build.sh                                             # app/build/ctl.fwsc
-./build.sh --no-ble                                    # app/build/ctl-usb.fwsc: without Bluetooth
-python3 base/tools/fm1_install.py app/build/ctl.fwsc   # install it over USB
-```
+**Chords.** The black keys are eleven chord buttons. Tap one (it lights) and play the white keys: they are the notes of your key and scale, in any of 27 scales. Tap again for single notes. Hold several buttons to combine them.
 
-`app/build/host/ctl_host SCRIPT OUTDIR` runs the whole app on a computer from a script
-(`tests/scenarios/*.ctl`), with screenshots and the MIDI sent coming out; `tools/gen_screens.sh` makes the
-manual's screenshots. `./build.sh --web` builds the same code for the browser (the emulator), which can play a
-real MIDI port through Web MIDI.
+**Shape every button.** Tap **SEL** twice for the chord editor, turn **SELECT** to pick a button, then:
 
-Bluetooth starts at every boot and advertises as "FM-1" (on a Mac: Audio MIDI Setup, Window, Show MIDI Studio,
-the Bluetooth button, Connect); the Setup page shows the stack's log, which survives a reset.
+| Knob | Sets |
+|---|---|
+| KNOB 1 | Type: major, minor, dim, aug, sus2, sus4, power, none |
+| KNOB 2 | Added notes: 19 sets up to 13ths |
+| KNOB 3 | Inversion 0 to 3, or **Auto** voice leading |
+| KNOB 4 | Bass note, for slash chords like C/G |
 
-## Credits
+Tap **SEL** once more for each button's **voicing** (Close, Drop 2, Drop 3, Drop 2+4, Spread, Open, Wide) and octave, and the bass settings.
 
-The platform (hardware layer, USB, update loader, storage, installer, Bluetooth) is
-[fm1-base](https://github.com/charlesvestal/fm1-base) on [felucca-bsp](https://github.com/hugelton/felucca-bsp),
-from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments), by way of
-[X0X](https://github.com/charlesvestal/fm1-x0x) and [FoMni-1](https://github.com/charlesvestal/fm1-fomni);
-the top bar and knob row are X0X's. Bluetooth runs on JieLi's Bluetooth libraries (Apache-2.0). The General MIDI sounds are Sonivox EAS (Apache-2.0). The Euclidean
-rhythms are Godfried Toussaint's reading of Bjorklund's algorithm. The idea of running FM-1 firmware in
-the browser comes from [Groove OS](https://www.groove-os.com/). MPL-2.0; see [LICENSING.md](LICENSING.md).
+**Bass and drums.** A bass line follows every chord on channel 2. **SEQ** has four Euclidean drum tracks on channel 10, laid out for a Drum Rack (kick C1, snare D1, hat F#1, tom A1), with swing and per-drum velocity on the MIDI page.
+
+**Arpeggiator and strum.** **ARP**: Up, Down, Up-down, Random, Order, Repeat, Strum up and Strum down, locked to Live's tempo when Sync is on. **Record tight** (MIDI page) plays strums as plain chords for clean takes.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/screen-play.png" alt="Play page" width="200"><br><sub><b>Play</b>: the chord and its notes</sub></td>
+    <td align="center"><img src="docs/images/screen-live-bank.png" alt="LIVE knob bank" width="200"><br><sub><b>LIVE bank</b>: the selected device</sub></td>
+    <td align="center"><img src="docs/images/screen-chord-editor.png" alt="Chord editor" width="200"><br><sub><b>Chord editor</b></sub></td>
+    <td align="center"><img src="docs/images/screen-live-link.png" alt="Ableton Live page" width="200"><br><sub><b>Live link</b></sub></td>
+  </tr>
+</table>
+
+## Troubleshooting
+
+<details><summary><b>The installer cannot find the FM-1</b></summary>
+
+Hold **REC** while you switch the FM-1 on (update mode), then press Install again. Plug the cable straight into the computer and quit other apps that use MIDI, Ableton Live included.
+</details>
+
+<details><summary><b>PETAL is not in Live's Control Surface list</b></summary>
+
+The PETAL folder must be at `~/Music/Ableton/User Library/Remote Scripts/PETAL` (with `__init__.py` and `petal.py` inside). Restart Live after copying it.
+</details>
+
+<details><summary><b>The LIVE tag stays pink</b></summary>
+
+Live is not hearing the FM-1. Check the Control Surface's Input and Output are the FM-1 and **Remote** is on for both ports, then unplug the FM-1 and plug it in again: PETAL says hello on every new connection.
+</details>
+
+<details><summary><b>PLAY or REC does nothing in Live</b></summary>
+
+Set **Live link** to **On+PLAY** (EDIT, Ableton Live page, KNOB 3). Remove any MIDI mapping you made by hand for those buttons: it fights the Remote Script.
+</details>
+
+<details><summary><b>Live lists the FM-1 as "CoralFlower FM-1" or another old name</b></summary>
+
+macOS keeps the name a device first had. It is still PETAL: choose it.
+</details>
+
+<details><summary><b>Going back to the stock firmware</b></summary>
+
+The installer page has a button that writes M-VAVE's own firmware back. M-VAVE's M-UPGRADE tool works too.
+</details>
+
+## Build from source
+
+PETAL is CTL-1 with PETAL's changes on top, and builds the same way: see [BUILDING.md](BUILDING.md). `./build.sh` makes the firmware package; `sh tests/run_tests.sh` runs the full test suite, including the stuck-note stress test and the Remote Script's tests. The Remote Script lives in [`live/PETAL`](live/PETAL).
+
+## Credits and license
+
+PETAL is built on [CoralFlower](https://github.com/FicusFicusov/CoralFlower) by FicusFicusov (its chord model) and [CTL-1](https://github.com/charlesvestal/fm1-ctl) by Charles Vestal, which is built on Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments, by way of fm1-base and felucca-bsp. Bluetooth runs on JieLi's libraries (Apache-2.0).
+
+PETAL as a whole is **GPL-3.0**; CTL-1's and fm1-base's files keep their MPL-2.0 license ([LICENSING.md](LICENSING.md)). Custom firmware is used at your own risk.
+
+<sub>PETAL is an independent project, not made, sponsored or endorsed by Ableton or M-VAVE. Ableton and Live are trademarks of Ableton AG. M-VAVE and FM-1 are trademarks of their respective owner.</sub>

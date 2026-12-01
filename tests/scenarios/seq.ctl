@@ -1,7 +1,25 @@
+# PETAL starts at 96 BPM; this checks timing written for 120
+tap GLO
+spin K1 24
 # the sequencer: four Euclidean tracks on channel 10, clock out, keys edit steps, mute, external clock
 tap SEQ
 expect view 3
+# PETAL: empty at power-on; KNOB 2 (hits) brings the Euclidean patterns in: kick 4, snare 2, hat 8
+expect pat0 0
+expect pat1 0
+expect pat2 0
+expect pat3 0
+spin K2 4
 expect pat0 4369
+key 3 down
+key 3 up
+spin K2 2
+key 5 down
+key 5 up
+spin K2 8
+key 1 down
+key 1 up
+expect track 0
 out
 wait 500
 # Int: the clock goes out all the time, 24 a beat (120 BPM: about 24 in half a second)

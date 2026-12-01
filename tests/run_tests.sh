@@ -35,6 +35,7 @@ if [ -f $B/ctl.fwsc ]; then
 else
     echo "  skip update path (no $B/ctl.fwsc: ./build.sh)"
 fi
+run petal-core sh -c "$CC -std=c99 -Wall -Wextra -Werror -O2 -o $OUT/petal_test app/petal/petal_test.c app/petal/petal_core.c && $OUT/petal_test"
 run host-build sh build.sh --host
 run host-build-usb sh build.sh --host --no-ble
 if command -v emcc >/dev/null 2>&1; then
@@ -54,5 +55,14 @@ for s in tests/scenarios/usb/*.ctl; do       # the build without Bluetooth: its 
     mkdir -p "$B/scenarios/$n"
     run "scenario-$n" $B/host/ctl-usb_host "$s" "$B/scenarios/$n"
 done
+# PETAL: no stuck, doubled or stray note in any chord setting (random gestures; the engine empty after each block)
+run petal-stress sh -c "mkdir -p $B/scenarios/stress && $PY tests/stress/gen_stress.py 1 150 > $OUT/stress.ctl && $B/host/ctl_host $OUT/stress.ctl \
+    $B/scenarios/stress && $PY tests/stress/check_midi.py $B/scenarios/stress/midi_out.txt"
+run petal-swing sh -c "mkdir -p $B/scenarios/swing && $B/host/ctl_host tests/stress/swing.ctl $B/scenarios/swing && \
+    $PY tests/stress/check_swing.py $B/scenarios/swing/midi_out.txt 0.75"
+run live-script $PY tests/live/test_petal_script.py
+run live-roundtrip $PY tests/live/roundtrip.py $B/host/ctl_host $B/scenarios/roundtrip
+run coralflower-theory sh -c "$CC -std=c99 -O2 -w -o $OUT/cf_theory_test app/flower/cf_theory_test.c app/flower/cf_theory.c && $OUT/cf_theory_test"
+run coralflower-chord sh -c "$CC -std=c99 -O2 -w -o $OUT/cf_chord_test app/flower/cf_chord_test.c app/flower/cf_chord.c app/flower/cf_theory.c && $OUT/cf_chord_test"
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"
 exit $FAIL

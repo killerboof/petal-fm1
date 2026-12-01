@@ -1,3 +1,18 @@
+# PETAL licensing
+
+PETAL as a whole is GPL-3.0-only.
+
+- `app/flower/cf_chord.[ch]`, `cf_theory.[ch]` and their tests: from CoralFlower (FicusFicusov/CoralFlower, commit
+  46790b9), GPL-3.0-only, unchanged.
+- `app/flower/petal_flower.c` (the keys, voicings and MIDI out on that model): GPL-3.0-only.
+- `live/PETAL` (the Ableton Live Remote Script): GPL-3.0-only.
+- Everything else is CTL-1's and fm1-base's (MPL-2.0; see their LICENSING.md and NOTICE files, kept as they are) and
+  PETAL's own changes to them (MPL-2.0). Those files carry no "Incompatible With Secondary Licenses" notice, so they
+  are combined here under MPL-2.0 section 3.3: the firmware you build from this tree is distributed under GPL-3.0, and
+  the MPL-2.0 files stay available under MPL-2.0 on their own.
+- Two Apache-2.0 files from JieLi's SDK in fm1-base's bsp (see its NOTICE).
+
+Sharing a build means sharing this whole source tree with it.
 # CTL-1 licensing
 
 CTL-1 (Ctl in the code) is free software under the **Mozilla Public License 2.0** (`MPL-2.0`, full text in

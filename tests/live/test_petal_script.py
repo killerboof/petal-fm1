@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# PETAL: the Remote Script (live/PETAL) against a stand-in for Live's API (the Live Object Model's names: Song.root_note,
+# scale_name, scale_intervals (Live 12), view.selected_track / selected_scene, Device.parameters ...). Not Live itself.
+import sys, types, os
+from contextlib import contextmanager
+
+# ---- the stand-in Live
+fwd = []
+Live = types.ModuleType("Live"); Live.MidiMap = types.SimpleNamespace(
+    forward_midi_cc=lambda h, m, ch, cc: fwd.append((ch, cc)))
+sys.modules["Live"] = Live
+fw = types.ModuleType("_Framework"); csm = types.ModuleType("_Framework.ControlSurface")
+class ControlSurface:
+    def __init__(self, c): self._c_instance = c; self.sent = []; self.msgs = []
+    @contextmanager
+    def component_guard(self): yield
+    def show_message(self, m): self.msgs.append(m)
+    def log_message(self, m): self.msgs.append(m)
+    def song(self): return self._c_instance.song_
+    def _send_midi(self, b): self.sent.append(tuple(b))
+    def build_midi_map(self, h): pass
+    def receive_midi(self, b):
+        if b and b[0] == 0xF0: self.handle_sysex(b)
+    def handle_sysex(self, b): pass
+    def update_display(self): pass
+    def disconnect(self): pass
+csm.ControlSurface = ControlSurface
+sys.modules["_Framework"] = fw; sys.modules["_Framework.ControlSurface"] = csm
+
+class Param:
+    def __init__(s, name, lo, hi, v, q=False): s.name, s.min, s.max, s.value, s.is_quantized, s.is_enabled = name, lo, hi, v, q, True
+class Device:
+    def __init__(s, name, ps): s.name, s.parameters = name, [Param("Device On", 0, 1, 1, True)] + ps
+class Track:
+    def __init__(s, name, dev, armable=True): s.name = name; s.view = types.SimpleNamespace(selected_device=dev); s.arm = False; s.can_be_armed = armable
+class Scene:
+    def __init__(s, name): s.name, s.fired = name, 0
+    def fire(s): s.fired += 1
+LIVE12_NAMES = {n: ivs for n, ivs in [("Major", (0,2,4,5,7,9,11)), ("Minor", (0,2,3,5,7,8,10)), ("Dorian", (0,2,3,5,7,9,10)),
+                                       ("Harmonic Minor", (0,2,3,5,7,8,11))]}
+class Song:
+    def __init__(s, live12=True):
+        s.root_note, s._scale, s.live12, s.is_playing, s.record_mode = 0, "Major", live12, False, False
+        d1 = Device("Wavetable", [Param("Filter Freq", 20.0, 20000.0, 10010.0), Param("Res", 0.0, 1.0, 0.5),
+                                  Param("Osc Pos", 0.0, 1.0, 0.0), Param("Mode", 0, 3, 1, True)])
+        s.visible_tracks = [Track("Chords", d1), Track("Bass", Device("Drift", [Param("Shape", 0.0, 1.0, 0.25)])),
+                            Track("Drums", None)]
+        s.scenes = [Scene("Intro"), Scene("Verse"), Scene("Chorus")]
+        s.tracks = s.visible_tracks
+        s.view = types.SimpleNamespace(selected_track=s.visible_tracks[0], selected_scene=s.scenes[0])
+    @property
+    def scale_name(s): return s._scale
+    @scale_name.setter
+    def scale_name(s, n):
+        if n not in LIVE12_NAMES: raise ValueError(n)   # a name this Live lacks
+        s._scale = n
+    @property
+    def scale_intervals(s):
+        if not s.live12: raise AttributeError
+        return list(LIVE12_NAMES[s._scale])
+    def start_playing(s): s.is_playing = True
+    def stop_playing(s): s.is_playing = False
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "live"))
+from PETAL.petal import Petal, mask_of
+
+fails = 0
+def check(ok, what):
+    global fails
+    print(("  ok   " if ok else "  FAIL ") + what); fails += 0 if ok else 1
+
+for live12 in (True, False):
+    print("Live 12" if live12 else "Live 11 (scale names only)")
+    song = Song(live12); c = types.SimpleNamespace(song_=song, handle=lambda: 7)
+    p = Petal(c); p.sent.clear(); fwd.clear()
+    p.build_midi_map(1)
+    check(fwd == [(15, cc) for cc in range(102, 111)], "the FM-1's controllers forwarded: channel 16, CC 102..110")
+    p.update_display(); check(p.sent == [], "nothing sent before the FM-1 says hello")
+    p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 0xF7))
+    maj = mask_of((0,2,4,5,7,9,11))
+    check((0xF0,0x7D,0x50,0x54,0x02,0,maj & 0x7F,maj >> 7,0xF7) in p.sent, "hello: Live's key back (C major)")
+    names = [s for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03)]
+    check(len(names) == 7 and bytes(names[0][6:-1]) == b"Filter Freq" and bytes(names[4][6:-1]) == b"Chords"
+          and bytes(names[5][6:-1]) == b"Wavetable" and bytes(names[6][6:-1]) == b"Intro", "hello: the 7 names")
+    check((0xBF,102,64) in p.sent and (0xBF,105,42) in p.sent, "hello: the values (Filter Freq half way: 64; Mode 1 of 0..3: 42)")
+    p.sent.clear(); p.update_display(); check(p.sent == [], "nothing changed: nothing sent")
+    # the knobs
+    p.receive_midi((0xBF, 102, 127)); check(abs(song.visible_tracks[0].view.selected_device.parameters[1].value - 20000.0) < 1e-6, "CC 102 = 127: Filter Freq to its top")
+    p.receive_midi((0xBF, 105, 127)); check(song.visible_tracks[0].view.selected_device.parameters[4].value == 3.0, "a quantized parameter lands on a whole step")
+    p.sent.clear(); p.update_display(); check(p.sent == [], "the values the FM-1 set are not echoed back")
+    song.visible_tracks[0].view.selected_device.parameters[2].value = 1.0; p.update_display()
+    check((0xBF,103,127) in p.sent, "a value changed in Live: sent to the FM-1's knob")
+    # track, scene, launch, play
+    p.sent.clear(); p.receive_midi((0xBF, 106, 65)); check(song.view.selected_track.name == "Bass", "CC 106 = 65: the next track")
+    p.update_display(); check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,4) and bytes(s[6:-1]) == b"Bass" for s in p.sent)
+                              and any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and bytes(s[6:-1]) == b"Shape" for s in p.sent),
+                              "the new track's names go to the FM-1 (Bass, Shape)")
+    p.receive_midi((0xBF, 106, 65)); p.receive_midi((0xBF, 106, 65)); check(song.view.selected_track.name == "Drums", "the last track: it stays")
+    p.update_display(); check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and len(s) == 7 for s in p.sent), "no device: empty names")
+    p.receive_midi((0xBF, 106, 63)); check(song.view.selected_track.name == "Bass", "CC 106 = 63: back")
+    p.receive_midi((0xBF, 107, 65)); check(song.view.selected_scene.name == "Verse", "CC 107: the next scene")
+    p.receive_midi((0xBF, 108, 127)); check(song.scenes[1].fired == 1, "CC 108: the scene launched")
+    p.receive_midi((0xBF, 109, 127)); check(song.is_playing, "CC 109: play"); p.receive_midi((0xBF, 109, 127)); check(not song.is_playing, "CC 109: stop")
+    song.is_playing = False; song.view.selected_track = song.visible_tracks[1]
+    p.receive_midi((0xBF, 110, 127))
+    check(song.record_mode and song.is_playing and song.visible_tracks[1].arm and not song.visible_tracks[0].arm,
+          "CC 110 (nothing armed, stopped): the selected track armed, Record on, Live playing")
+    p.receive_midi((0xBF, 110, 127)); check(not song.record_mode and song.is_playing, "CC 110 again: Record off, Live still playing")
+    song.visible_tracks[1].arm = False; song.visible_tracks[0].arm = True; song.stop_playing()
+    p.receive_midi((0xBF, 110, 127))
+    check(song.record_mode and song.visible_tracks[0].arm and not song.visible_tracks[1].arm,
+          "CC 110 with a track already armed: that one records, nothing else armed")
+    song.record_mode = False; song.stop_playing()
+    # the key from the FM-1
+    dor = mask_of((0,2,3,5,7,9,10)); p.sent.clear()
+    p.receive_midi((0xF0,0x7D,0x50,0x54,0x01,2,dor & 0x7F,dor >> 7,0xF7))
+    check(song.root_note == 2 and song.scale_name == "Dorian", "the FM-1's key (D dorian) set in Live")
+    p.update_display(); check(not any(s[:5] == (0xF0,0x7D,0x50,0x54,0x02) for s in p.sent), "and not sent back")
+    pent = mask_of((0,2,4,7,9))
+    p.receive_midi((0xF0,0x7D,0x50,0x54,0x01,5,pent & 0x7F,pent >> 7,0xF7))
+    check(song.root_note == 5 and song.scale_name == "Dorian", "a scale this Live lacks: the root only, its scale kept")
+    # Live's key changed
+    p.sent.clear(); song.root_note = 9; song.scale_name = "Minor"; p.update_display()
+    mn = mask_of((0,2,3,5,7,8,10))
+    check((0xF0,0x7D,0x50,0x54,0x02,9,mn & 0x7F,mn >> 7,0xF7) in p.sent, "Live's key changed (A minor): sent to the FM-1")
+    check(p.suggest_input_port() == "PETAL FM-1", "the FM-1's port suggested")
+print("all passed" if not fails else "%d FAILED" % fails); sys.exit(1 if fails else 0)

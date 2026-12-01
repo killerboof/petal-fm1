@@ -106,7 +106,8 @@ static void arp_step(void)
     }
     eng.arp_pos++;
     eng.arp_note = q[i];
-    eng.arp_left = (uint8_t)(RATE_TICKS[proj.arp_rate] / 2u);
+    eng.arp_left = (uint8_t)(RATE_TICKS[proj.arp_rate] / 2u);   /* (CTL-1's arpeggiator: PETAL performs in the chord
+                                                                * engine instead, so this one stays off) */
     eng_send(0x90u | proj.chan, q[i], eng_vel());
 }
 
@@ -190,7 +191,7 @@ static void seq_step(void)
             eng_send(0x80u | proj.seq_ch, eng.seq_note[t], 0);
         eng.seq_note[t] = k->note;
         eng.seq_left[t] = SEQ_GATE;
-        eng_send(0x90u | proj.seq_ch, k->note, eng_vel());
+        eng_send(0x90u | proj.seq_ch, k->note, proj.drum_vel[t]);   /* PETAL: each drum's own velocity */
     }
     eng.seq_step++;
 }
@@ -213,8 +214,9 @@ static void clock_tick(void)                     /* one 24th of a beat */
     } else if (!eng.npool) {
         arp_off();
     }
-    if (eng.running) {
-        if (eng.seq_tick % SEQ_TICKS == 0u)
+    if (eng.running) {   /* PETAL: swing, the odd 16ths 0..3 ticks late (50, 58, 67, 75 %) */
+        if (eng.seq_tick % SEQ_TICKS == ((eng.seq_tick / SEQ_TICKS & 1u) ? proj.swing : 0u))   /* (the 16th's
+                                                                     * own window: odd ones late) */
             seq_step();
         eng.seq_tick++;
     }
@@ -271,11 +273,36 @@ static void seq_stop(void)
     seq_offs();
 }
 
+/* PETAL: the clock heard, as a tempo: 24 ticks a beat, timed over the last beat (Live's tempo for the chord engine) */
+static struct { uint32_t t[25]; uint8_t n, i; uint32_t last; uint16_t bpm; } xclk;
+static void xclk_tick(void)
+{
+    uint32_t now = plat_ms(), span;
+    if (now - xclk.last > 1000u)
+        xclk.n = 0;                              /* a gap: start the timing again */
+    xclk.last = now;
+    xclk.t[xclk.i] = now;
+    xclk.i = (uint8_t)((xclk.i + 1u) % 25u);
+    if (xclk.n < 25u)
+        xclk.n++;
+    if (xclk.n == 25u) {                         /* the oldest of 25 stamps: 24 ticks ago */
+        span = now - xclk.t[xclk.i];
+        if (span)
+            xclk.bpm = (uint16_t)((60000u + span / 2u) / span);
+    }
+}
+uint16_t engine_ext_bpm(void)
+{
+    return plat_ms() - xclk.last > 1000u ? 0u : xclk.bpm;
+}
+
 void engine_midi_clock(uint32_t st)              /* main loop: from MIDI in */
 {
     uint32_t f;
     if (proj.clock != CLK_EXT)
         return;
+    if (st == 0xF8u)
+        xclk_tick();
     f = plat_lock();
     if (st == 0xF8u)
         clock_tick();
@@ -286,6 +313,8 @@ void engine_midi_clock(uint32_t st)              /* main loop: from MIDI in */
     else if (st == 0xFCu)
         seq_stop();
     plat_unlock(f);
+    if (st == 0xFAu || st == 0xFCu)
+        pc_transport(st == 0xFAu);               /* the chord engine's grid with Live's */
 }
 
 void engine_play(int on)                         /* main loop: PLAY */
@@ -296,6 +325,9 @@ void engine_play(int on)                         /* main loop: PLAY */
             ctl_send(0xFu | 0xFAu << 8, TO_USB | TO_BLE);
         eng.phase = 60000u - proj.tempo * 24u;   /* the first tick right away */
         seq_start(1);
+        plat_unlock(f);
+        pc_transport(1);                         /* PETAL: Perform's grid restarts with the drums */
+        return;
     } else {
         if (proj.clock != CLK_EXT)
             ctl_send(0xFu | 0xFCu << 8, TO_USB | TO_BLE);

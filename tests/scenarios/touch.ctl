@@ -1,5 +1,6 @@
 # Touch (SELECT on Setup): velocity and aftertouch from the keys, on by default (Poly); the keys land at the
 # velocity the script gives them (host/ctl_host.c reads them as the FM-1's sensing would)
+# PETAL 0.4: Top (the default), where these white keys (each sensed its own way) are roots; key 22 a button
 tap GLO
 expect view 5
 turn SELECT 1
@@ -13,6 +14,7 @@ shot touch-off.png
 out
 key 0 down 30
 wait 20
+# key 0 is F3's white key, alone: one note an octave down (F2)
 expect_out USB 90 35 64
 key 0 up
 wait 20
@@ -22,6 +24,7 @@ expect touch 1
 out
 key 0 down 30
 wait 30
+# the chord and its bass
 expect notes_out 1
 expect last_vel >24
 expect last_vel <36
@@ -38,7 +41,8 @@ wait 30
 out
 key 22 down 60
 wait 10
-expect notes_out 1
+# key 22 is a black key: a chord button (m), which plays nothing alone; its velocity still read
+expect notes_out 0
 expect last_vel >50
 expect last_vel <70
 key 22 up
@@ -49,6 +53,7 @@ out
 key 4 down 80 60
 wait 800
 expect at >40
+expect poly_at >0
 shot touch-pressure.png
 key 4 up
 wait 30

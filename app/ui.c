@@ -27,51 +27,60 @@
  * the TRS jack in -> USB and Bluetooth. The USB-only build (FM1B_BLE 0) shows no Bluetooth. */
 
 enum { V_PLAY, V_SCALE, V_ARP, V_SEQ, V_SOUND, V_SETUP, NVIEWS };
-static const char *const VIEW_NAME[NVIEWS] = {"Play", "Keys", "Arp", "Sequencer", "Sound", "Setup"};
+static const char *const VIEW_NAME[NVIEWS] = {"Play", "Keys", "Perform", "Sequencer", "MIDI", "Setup"};
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_SEL, B_ARP, B_SEQ, B_EDIT, B_GLO};
 static const char *const PORT_NAME[NPORTS] = {"USB", "BLE", "TRS"};
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static const char *const SCALE_NAME[NSCALES] = {"Chromatic", "Major", "Minor", "Dorian", "Mixolydian",
-                                                "Harm. minor", "Pentatonic", "Pent. minor", "Blues"};
-static const uint8_t SCALE_LEN[NSCALES] = {12, 7, 7, 7, 7, 7, 5, 5, 6};
-static const uint8_t SCALE_IV[NSCALES][7] = {{0}, {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10},
-                                             {0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 11}, {0, 2, 4, 7, 9},
-                                             {0, 3, 5, 7, 10}, {0, 3, 5, 6, 7, 10}};
-static const char *const ARP_NAME[NARP] = {"Up", "Down", "Up-down", "Random", "As played"};
+/* Key Mode's scales: ChoralRoot's (cr_scale_name) */
+#define SCALE_NAME_OF(v) (CF_SCALES[(v) % CF_NSCALES].name)
+static const char *const ARP_NAME[NARP] = {"Up", "Down", "Up-down", "Random", "As played", "Strum"};
+/* the Arp page's Mode knob: Off, then the modes (PETAL) */
 static const char *const RATE_NAME[NRATE] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const char *const CLOCK_NAME[NCLK] = {"Int", "Int, quiet", "Ext"};
 static const char *const GLOW_NAME[3] = {"Off", "Low", "High"};
 static const char *const AT_NAME[NAT] = {"Off", "Poly", "Channel"};
 #include "gm_names.h"
 #include "fastmath.h"
-#define KEY0_NOTE 53                   /* chromatic: F3 is key 0 at octave 0 */
-#define SCALE0_NOTE 48                 /* a scale: its root from C3 at octave 0 */
 #define FLASH_MS 120u                  /* a port's light after a message */
 
 /* the FM-1's keys: 16 white, 11 black, as the keyboard runs F3..G5 */
 static const uint8_t WHITE_K[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 static const uint8_t BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 
-/* the screen's colours, paper and ink: warm white paper, ink-blue type, vermilion for what is played,
- * mustard for controllers and connections (_T: their tints; K_COOL_D: mustard dark enough for type) */
-#define K_BG RGB(251, 248, 241)
-#define K_PANEL RGB(239, 233, 220)
-#define K_LINE RGB(221, 212, 194)
-#define K_DIM RGB(122, 128, 152)
-#define K_TEXT RGB(30, 43, 90)
+/* PETAL's screen colours, "Night Bloom": a deep plum ground, petal pink for what is played, mint for controllers
+ * and connections (_T: their tints; K_COOL_D: mint for type). Every text colour is 4.5:1 or more on what it sits on
+ * (WCAG); K_ON_HOT is the ink on petal pink, K_HOLD the deeper pink of a held white key and the scale's root dot */
+#define K_BG RGB(27, 20, 36)
+#define K_PANEL RGB(42, 31, 54)
+#define K_LINE RGB(64, 49, 78)
+#define K_DIM RGB(166, 150, 186)
+#define K_TEXT RGB(246, 236, 244)
 #define K_WHITE RGB(255, 255, 255)
-#define K_HOT RGB(229, 72, 46)
-#define K_HOT_T RGB(248, 211, 201)
-#define K_COOL RGB(217, 162, 27)
-#define K_COOL_T RGB(245, 228, 184)
-#define K_COOL_D RGB(158, 112, 6)
-#define K_KEYW RGB(255, 253, 248)
-#define K_KEYB RGB(30, 43, 90)
+#define K_HOT RGB(255, 138, 176)
+#define K_ON_HOT RGB(43, 16, 32)
+#define K_HOT_T RGB(74, 36, 60)
+#define K_COOL RGB(150, 226, 200)
+#define K_COOL_T RGB(31, 58, 56)
+#define K_COOL_D RGB(126, 214, 184)
+#define K_KEYW RGB(236, 226, 236)
+#define K_KEYB RGB(36, 26, 46)
+#define K_HOLD RGB(176, 34, 104)
+#define K_STEP K_LINE                    /* the sequencer: an empty step, sunk into the ground */
+#define K_BEAT RGB(96, 52, 84)           /* an empty step on the beat */
+#define K_MUTE RGB(140, 124, 160)        /* a step on, on a muted track */
 
-enum { KM_NONE, KM_NOTES, KM_ARP };    /* what a held key did: sent notes, gave them to the arpeggiator */
+enum { KM_NONE, KM_NOTES, KM_ARP, KM_PETAL };   /* what a held key did: sent notes, gave them to the arpeggiator,
+                                                 * or is one of PETAL's held degrees / types (pt below) */
 static struct {
     uint8_t view;
     uint8_t setup_pg;                  /* Setup's pages (SELECT): 0 the settings, 1 Touch, 2 Bluetooth */
+    uint8_t kpage;                     /* Keys' pages (SELECT): 0 key and layout, 1 chord keys and voicing, 2 bass */
+    uint8_t mpage;                     /* MIDI's pages (SELECT): 0 programs and channels, 1 Live, 2 the drums */
+    uint8_t live_bank;                 /* Play: the Live bank (after D, with the Live link on) */
+    uint8_t lfo_down, lfo_mod;         /* LFO: down since lfo_t; past LFO_HOLD_MS it is the mod wheel (else a tap: LOCK) */
+    uint8_t rec_down, rec_held;        /* REC with the link On+PLAY: down since rec_t; past REC_HOLD_MS all notes off */
+    uint32_t rec_t;
+    uint32_t lfo_t;
     uint8_t last_vel;                  /* the last note's velocity from the keys (Touch shows it) */
     uint8_t track;                     /* the sequencer track the Sequencer page edits */
     uint32_t btn, keys;
@@ -188,18 +197,15 @@ static char *put_note(char *b, int n)    /* C4 = 60 */
     return put_u(b, (uint32_t)(n / 12 - 1));
 }
 
-/* a program by name while the synth is on (the drum channel: the kit), else its number */
+/* a program by its General MIDI name (what a GM synth receiving it plays; the drum channel: the kit) */
 static char *prog_name(char *b, uint32_t p)
 {
-    if (proj.sound == SOUND_OFF)
-        return put_u(put_s(b, "Program "), p + 1u);
     return put_s(b, proj.chan == 9 ? "Drum kit" : GM_PROGRAM[p & 127u]);
 }
 
 /* ------------------------------------------------------------- MIDI --- */
 static uint32_t pkt3(uint32_t st, uint32_t d1, uint32_t d2) { return (st >> 4) | st << 8 | d1 << 16 | d2 << 24; }
 /* the onboard synth on the program shown (only there: the program goes out over MIDI when PRESETS turns) */
-static void synth_program(void) { ctl_send(pkt3(0xC0u | proj.chan, proj.program, 0), TO_SYNTH); }
 
 static void send(uint32_t pkt, uint32_t to) { ctl_send(pkt, to); }   /* (fm1-base counts each port's messages) */
 static void play(uint32_t st, uint32_t d1, uint32_t d2) { send(pkt3(st | proj.chan, d1, d2), TO_USB | TO_BLE); }
@@ -212,8 +218,7 @@ static void cc(uint32_t num, uint32_t v)
     put_u(put_s(b, " = "), v);
 }
 
-/* the notes a key plays: chromatic, or with a scale the white keys its steps and the black keys the
- * triads on its steps */
+/* the white and black keys by their place (the Sequencer page's steps and tracks) */
 static int key_white(int k)
 {
     int i;
@@ -230,66 +235,54 @@ static int key_black(int k)
             return i;
     return -1;
 }
-static int scale_note(int deg)
-{
-    int len = SCALE_LEN[proj.scale];
-    return SCALE0_NOTE + proj.root + 12 * proj.octave + 12 * (deg / len) + SCALE_IV[proj.scale][deg % len];
-}
+
+/* ---- PETAL: the keys on CoralFlower's chord model (flower/petal_flower.c, GPL-3.0-only), MIDI only */
+#include "flower/petal_flower.c"
+
+/* the key's root note (the lights for notes heard from MIDI in): a root key's; nothing for the chord block */
 static int key_notes(int k, uint8_t *out)
 {
-    int n = 0, i, w, v;
-    if (!proj.scale) {
-        v = KEY0_NOTE + k + 12 * proj.octave;
-        if (v >= 0 && v < 128)
-            out[n++] = (uint8_t)v;
-        return n;
-    }
-    if ((w = key_white(k)) >= 0) {
-        v = scale_note(w);
-        if (v >= 0 && v < 128)
-            out[n++] = (uint8_t)v;
-        return n;
-    }
-    w = key_black(k);
-    for (i = 0; i < 3; i++) {
-        v = scale_note(w + 2 * i);
-        if (v >= 0 && v < 128)
-            out[n++] = (uint8_t)v;
-    }
-    return n;
+    pc_role_t r = pc_role(k);
+    if (r.role != PC_ROOT)
+        return 0;
+    out[0] = (uint8_t)(r.arg + 12 * proj.octave);
+    return 1;
 }
 
 static void key_down(int k, uint32_t vel)
 {
-    uint8_t *q = ui.knotes[k];
-    int n = key_notes(k, q), i;
-    char *b;
-    ui.kn[k] = (uint8_t)n;
-    if (!n)
-        return;
-    ui.kmode[k] = proj.arp_on ? KM_ARP : KM_NOTES;
-    for (i = 0; i < n; i++) {
-        if (proj.arp_on)
-            arp_press(q[i]);
-        else
-            play(0x90u, q[i], vel);
-    }
-    b = put_note(put_s(ui.last, n > 1 ? "Chord " : "Note "), q[0]);
-    if (!proj.arp_on)
-        put_u(put_s(b, "  "), vel);
+    ui.kmode[k] = KM_PETAL;
+    ui.kn[k] = 0;
+    pc_key(k, vel, 1);
 }
 
 static void key_up(int k)
 {
-    int i;
-    for (i = 0; i < ui.kn[k]; i++) {
-        if (ui.kmode[k] == KM_ARP)
-            arp_release(ui.knotes[k][i]);
-        else if (ui.kmode[k] == KM_NOTES)
-            play(0x80u, ui.knotes[k][i], 0);
-    }
+    if (ui.kmode[k] == KM_PETAL)
+        pc_key(k, 0, 0);
     ui.kmode[k] = KM_NONE;
     ui.kn[k] = 0;
+}
+
+/* the program changes PETAL sends (MIDI only: to the receiving synths); 0 = none. The bass's first: on a shared
+ * channel the chord's wins */
+static void pt_prog_bass(void)
+{
+    if (proj.bass_prog)
+        send(pkt3(0xC0u | proj.bass_ch, proj.bass_prog - 1u, 0), TO_USB | TO_BLE);
+}
+static void pt_prog_chord(void)
+{
+    if (proj.chord_prog) {
+        proj.program = (uint8_t)(proj.chord_prog - 1u);
+        send(pkt3(0xC0u | proj.chan, proj.program, 0), TO_USB | TO_BLE);
+    }
+}
+static void pt_programs(int out)            /* both (power-on, a channel moved) */
+{
+    (void)out;
+    pt_prog_bass();
+    pt_prog_chord();
 }
 
 static void all_keys_up(void)
@@ -297,6 +290,7 @@ static void all_keys_up(void)
     int k;
     for (k = 0; k < NKEYS; k++)
         key_up(k);
+    pc_all_off();                        /* every chord, bass and performed note ended */
 }
 
 static void panic(void)
@@ -305,8 +299,14 @@ static void panic(void)
     engine_panic();
     play(0xB0u, 64, 0);
     play(0xB0u, 123, 0);                 /* all notes off */
+    play(0xB0u, 120, 0);                 /* all sound off */
     if (proj.seq_ch != proj.chan)
         send(pkt3(0xB0u | proj.seq_ch, 123, 0), TO_USB | TO_BLE);
+    if (proj.bass_ch != proj.chan) {
+        send(pkt3(0xB0u | proj.bass_ch, 64, 0), TO_USB | TO_BLE);
+        send(pkt3(0xB0u | proj.bass_ch, 123, 0), TO_USB | TO_BLE);
+        send(pkt3(0xB0u | proj.bass_ch, 120, 0), TO_USB | TO_BLE);
+    }
     ui.sustain = ui.sus_lock = 0;
     put_s(ui.last, "All notes off");
 }
@@ -337,9 +337,7 @@ static void midi_in(void)
         uint32_t st = (pkt >> 8) & 0xFFu, n = (pkt >> 16) & 0x7Fu, v = pkt >> 24;
         if (port < 0 || port >= NPORTS)
             continue;
-        send(pkt & ~0xF0u, THRU[port] | TO_NOSYNTH);  /* cable 0 */
-        if (!proj.in_mute)
-            send(pkt & ~0xF0u, TO_SYNTH);
+        send(pkt & ~0xF0u, THRU[port] | TO_NOSYNTH);  /* cable 0 (MIDI only: no synth) */
         if (st >= 0xF8u) {
             engine_midi_clock(st);
             if (proj.clock == CLK_EXT && (st == 0xFAu || st == 0xFBu || st == 0xFCu))
@@ -353,6 +351,8 @@ static void midi_in(void)
         }
         if ((st & 0xF0u) == 0xB0u && (st & 0x0Fu) == proj.chan)
             follow_cc(n, v);
+        if ((st & 0xF0u) == 0xB0u && (st & 0x0Fu) == LIVE_CH)
+            pc_live_cc(n, v);                    /* the Live bank's values, from the PETAL Remote Script */
     }
 }
 
@@ -386,6 +386,8 @@ static void at_off(void)               /* aftertouch back to 0 where it was sent
         if (at_sent[k] && proj.at_mode == AT_POLY && ui.kmode[k] == KM_NOTES)
             for (i = 0; i < ui.kn[k]; i++)
                 play(0xA0u, ui.knotes[k][i], 0);
+        if (at_sent[k] && proj.at_mode == AT_POLY && ui.kmode[k] == KM_PETAL)
+            pc_pressure(0);                      /* PETAL: the chord's notes */
         at_sent[k] = 0;
     }
     if (at_chan)
@@ -418,6 +420,8 @@ static void pressure(void)
             if (proj.at_mode == AT_POLY && ui.kmode[i] == KM_NOTES)   /* the arpeggiator's notes: no poly AT */
                 for (j = 0; j < ui.kn[i]; j++)
                     play(0xA0u, ui.knotes[i][j], p);
+            if (proj.at_mode == AT_POLY && ui.kmode[i] == KM_PETAL && pc_role((int)i).role == PC_ROOT)
+                pc_pressure(p);                  /* PETAL: a held root presses on every chord note sounding */
         }
     }
     if ((proj.at_mode == AT_CHAN || proj.arp_on) && top != at_chan) {   /* the hardest-pressed key's */
@@ -462,14 +466,17 @@ static uint32_t edge_vel(uint32_t k)
 /* what a knob edits: one of these */
 enum { K_VAL0, K_VAL1, K_VAL2, K_VAL3, K_CC0, K_CC1, K_CC2, K_CC3, K_ROOT, K_SCALE, K_VEL, K_HUMAN,
        K_AMODE, K_ARATE, K_AOCT, K_ARP, K_STEPS, K_HITS, K_ROT, K_NOTE, K_CLOCK, K_SEQCH, K_MASTER, K_GLOW,
-       K_TEMPO, K_SOUND, K_SNDIN, K_TOUCH, K_CURVE, K_ATM, K_ATS, K_DEV, K_BT, K_NONE };
+       K_TEMPO, K_SOUND, K_SNDIN, K_TOUCH, K_CURVE, K_ATM, K_ATS, K_DEV, K_BT,
+       K_LAYOUT, K_OCT, K_GATE, K_CHPRE, K_BSPRE, K_BASS, K_BASSCH, K_LOCK,
+       K_KEYMODE, K_CKEYS, K_VSTYLE, K_VROT, K_PSTYLE, K_BOCT, K_SECRET, K_NAMES, K_PRATE, K_PK3,
+       K_RAWCH, K_TIGHT, K_LINK, K_SWING, K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3, K_LV0, K_LV1, K_LV2, K_LV3, K_NONE };
 static const uint8_t VIEW_KNOB[NVIEWS][4] = {
     {K_VAL0, K_VAL1, K_VAL2, K_VAL3},
-    {K_ROOT, K_SCALE, K_VEL, K_HUMAN},
-    {K_ARP, K_AMODE, K_ARATE, K_AOCT},
+    {K_ROOT, K_SCALE, K_LAYOUT, K_KEYMODE},     /* Keys: key, scale, algorithm, Quantize; SELECT: the next page */
+    {K_AMODE, K_PRATE, K_PK3, K_GATE},           /* Perform: mode, rate, octaves, gate (strum: ms); SELECT: latch */
     {K_STEPS, K_HITS, K_ROT, K_NOTE},
-    {K_SOUND, K_SNDIN, K_MASTER, K_NONE},
-    {K_TEMPO, K_CLOCK, K_SEQCH, K_GLOW},
+    {K_CHPRE, K_BSPRE, K_BASSCH, K_SEQCH},       /* MIDI: the program changes sent, the bass and drum channels */
+    {K_TEMPO, K_CLOCK, K_MASTER, K_GLOW},
 };
 static const uint8_t TOUCH_KNOB[4] = {K_TOUCH, K_CURVE, K_ATM, K_ATS};   /* Setup's second page */
 /* Setup's third page (FM1B_BLE): a Bluetooth MIDI device (FM1B_BLE_CENTRAL), and Bluetooth on or off */
@@ -499,10 +506,30 @@ static int fx_cc(void)
 {
     return ui.view == V_PLAY && (ui.btn >> B_FX & 1u) && (ui.fx_used || plat_ms() - ui.fx_t >= FX_HOLD_MS);
 }
+/* the Keys page's other two: the button last pressed (its form and voicing); the bass and the button's octave */
+static const uint8_t KEYS_PAGE[2][NKNOBS] = {{K_CKEYS, K_PSTYLE, K_VROT, K_SECRET}, {K_BASS, K_BOCT, K_VSTYLE, K_NAMES}};
+/* the MIDI page's other two: Ableton Live (the keys' channel, Record tight, the link, swing); the drums' velocities */
+static const uint8_t MIDI_PAGE[2][NKNOBS] = {{K_RAWCH, K_TIGHT, K_LINK, K_SWING}, {K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3}};
+#define MIDI_PAGES 3
+#define KEYS_PAGES 3
+static const char *const ALGO_NAME[CF_NALGS] = {"Top", "Top Lock", "Side", "Side Lock"};
+static const char *const QUANT_NAME[3] = {"Off", "Basic", "Full"};
+static const char *const CBASS_NAME[3] = {"Off", "Chords", "Always"};
+static const char *const BNOTE_NAME[4] = {"Root", "2nd tone", "3rd tone", "4th tone"};
+#define PMODE_NAME PA_NAME
+static int pf_strum(void) { return PA_STRUM(proj.pf_mode); }
+static int pc_sel(void) { return pc.sel < pc_nslots() ? pc.sel : 0; }   /* the button the Keys page edits */
+static int pc_sel_off(void) { return cf_is_off(&proj.cf, pc_sel()); }  /* .. Top's HOLD key: not edited */
 static int view_knob(int i)
 {
     if (fx_cc())
         return K_CC0 + i;
+    if (ui.view == V_SCALE && ui.kpage)
+        return KEYS_PAGE[ui.kpage - 1][i];
+    if (ui.view == V_SOUND && ui.mpage)
+        return MIDI_PAGE[ui.mpage - 1][i];
+    if (ui.view == V_PLAY && ui.live_bank)
+        return K_LV0 + i;
     if (ui.view == V_SETUP && ui.setup_pg == 2)   /* (a device only while Bluetooth runs) */
         return i == 0 && (proj.ble_off || plat_ble_state() != BLE_READY) ? K_NONE : BT_KNOB[i];
     if (ui.view == V_SETUP && ui.setup_pg)
@@ -524,7 +551,31 @@ static int knob_get(int k)
     case K_SCALE: return proj.scale;
     case K_VEL: return proj.vel;
     case K_HUMAN: return proj.human;
-    case K_AMODE: return proj.arp_mode;
+    case K_AMODE: return proj.pf_mode;
+    case K_LAYOUT: return proj.cf.algo;
+    case K_OCT: return proj.octave;
+    case K_GATE: return pf_strum() ? proj.strum_ms / 5 : proj.pf_gate / 5;
+    case K_CHPRE: return proj.chord_prog;
+    case K_BSPRE: return proj.bass_prog;
+    case K_BASS: return proj.bass_mode;
+    case K_KEYMODE: return proj.cf.quantize;
+    case K_RAWCH: return proj.raw_ch;
+    case K_TIGHT: return proj.rec_tight;
+    case K_LINK: return proj.live_link;
+    case K_SWING: return proj.swing;
+    case K_DVEL0: case K_DVEL1: case K_DVEL2: case K_DVEL3: return proj.drum_vel[k - K_DVEL0];
+    case K_LV0: case K_LV1: case K_LV2: case K_LV3: return pc.live_val[k - K_LV0];
+    case K_CKEYS: return pc_form(pc_sel())->type;                          /* the button's type */
+    case K_PSTYLE: { int a = cf_adds_index(pc_form(pc_sel())->add); return a < 0 ? 0 : a; }   /* its adds */
+    case K_VROT: return pc_form(pc_sel())->inv == CF_INV_AUTO ? 4 : pc_form(pc_sel())->inv;   /* 4: Auto */
+    case K_VSTYLE: return *pc_vstyle(pc_sel());
+    case K_BOCT: return proj.bass_oct;
+    case K_SECRET: return pc_form(pc_sel())->bass;                         /* the bass degree */
+    case K_NAMES: return *pc_voct(pc_sel());
+    case K_PRATE: return proj.pf_rate;
+    case K_PK3: return proj.pf_oct;
+    case K_BASSCH: return proj.bass_ch;
+    case K_LOCK: return proj.lock;
     case K_ARATE: return proj.arp_rate;
     case K_AOCT: return proj.arp_oct;
     case K_ARP: return proj.arp_on ? 1 + proj.arp_latch : 0;
@@ -556,7 +607,28 @@ static void knob_range(int k, int *lo, int *hi)
     case K_SCALE: *hi = NSCALES - 1; break;
     case K_VEL: *lo = 1; *hi = 127; break;
     case K_HUMAN: *hi = 40; break;
-    case K_AMODE: *hi = NARP - 1; break;
+    case K_AMODE: *hi = PA_COUNT - 1; break;
+    case K_LAYOUT: *hi = CF_NALGS - 1; break;
+    case K_BASS: *hi = 2; break;
+    case K_LOCK: case K_TIGHT: *hi = 1; break;
+    case K_LINK: *hi = 2; break;                /* Off, On, On + PLAY (PLAY/STOP is Live's transport) */
+    case K_RAWCH: *hi = 16; break;
+    case K_SWING: *hi = 3; break;
+    case K_DVEL0: case K_DVEL1: case K_DVEL2: case K_DVEL3: *lo = 1; *hi = 127; break;
+    case K_LV0: case K_LV1: case K_LV2: case K_LV3: *hi = 127; break;
+    case K_KEYMODE: *hi = 2; break;
+    case K_CKEYS: *hi = CF_NTYPES - 1; break;
+    case K_PSTYLE: *hi = CF_NADDS - 1; break;
+    case K_VROT: *hi = 4; break;
+    case K_VSTYLE: *hi = PV_COUNT - 1; break;
+    case K_SECRET: *hi = 3; break;
+    case K_NAMES: case K_OCT: *lo = -2; *hi = 2; break;
+    case K_BOCT: *lo = -2; *hi = 2; break;
+    case K_PRATE: *hi = PA_NRATES - 1; break;
+    case K_PK3: *lo = 1; *hi = 4; break;
+    case K_GATE: *lo = pf_strum() ? 1 : 2; *hi = pf_strum() ? 40 : 20; break;   /* (x 5: strum 5..200 ms, gate 10..100 %) */
+    case K_CHPRE: case K_BSPRE: *hi = 128; break;   /* none, then programs 1 .. 128 */
+    case K_BASSCH: *hi = 15; break;
     case K_ARATE: *hi = NRATE - 1; break;
     case K_AOCT: *lo = 1; *hi = 3; break;
     case K_SOUND: case K_SNDIN: case K_TOUCH: case K_BT: *hi = 1; break;
@@ -580,11 +652,25 @@ static void knob_name(int k, char *b)
     static const char *const N[] = {"Root", "Scale", "Velocity", "Humanize", "Mode", "Rate", "Octaves", "Arp",
                                     "Steps", "Hits", "Rotate", "Note", "Clock", "Seq ch", "MASTER", "Glow",
                                     "Tempo", "Sound", "MIDI in", "Velocity", "Curve", "Aftertouch", "AT sens", "Device",
-                                    "Bluetooth"};
+                                    "Bluetooth", "Algorithm", "Octave", "Gate", "Chord prog", "Bass prog", "Bass", "Bass ch", "Lock",
+                                    "Quantize", "Type", "Voicing", "Inversion", "Adds", "Bass oct",
+                                    "Bass note", "Btn octave", "Rate", "Octaves", "Keys ch", "Rec tight", "Live link",
+                                    "Swing", "Kick vel", "Snare vel", "Hat vel", "Tom vel", "Live 1", "Live 2", "Live 3",
+                                    "Live 4"};
     if (k <= K_VAL3)
         put_u(put_s(b, "CC "), proj.cc[proj.bank][k - K_VAL0]);
     else if (k <= K_CC3)
         put_u(put_s(b, "Knob "), (uint32_t)(k - K_CC0 + 1));
+    else if (k == K_GATE && pf_strum())
+        put_s(b, "Strum ms");
+    else if (k == K_AMODE)
+        put_s(b, "Mode");
+    else if (k >= K_LV0 && k <= K_LV3 && pc.live_name[k - K_LV0][0]) {   /* Live's parameter name */
+        put_s(b, pc.live_name[k - K_LV0]);
+        b[10] = 0;
+    }
+    else if (k == K_SEQCH)
+        put_s(b, "Drum ch");
     else if (k < K_NONE)
         put_s(b, N[k - K_ROOT]);
     else
@@ -595,8 +681,32 @@ static void knob_text(int k, char *b)
     int v = knob_get(k);
     switch (k) {
     case K_ROOT: put_s(b, NOTE_NAME[v]); break;
-    case K_SCALE: put_s(b, SCALE_NAME[v]); break;
-    case K_AMODE: put_s(b, ARP_NAME[v]); break;
+    case K_SCALE: put_s(b, SCALE_NAME_OF(v)); break;
+    case K_AMODE: put_s(b, PA_NAME[v]); break;
+    case K_LAYOUT: put_s(b, ALGO_NAME[v]); break;
+    case K_BASS: put_s(b, CBASS_NAME[v]); break;
+    case K_KEYMODE: put_s(b, QUANT_NAME[v]); break;
+    case K_RAWCH: if (v) put_u(b, (uint32_t)v); else put_s(b, "Off"); break;
+    case K_TIGHT: put_s(b, v ? "On" : "Off"); break;
+    case K_LINK: put_s(b, v == 2 ? "On+PLAY" : v ? "On" : "Off"); break;
+    case K_SWING: { static const char *const SW[4] = {"Off", "58 %", "67 %", "75 %"}; put_s(b, SW[v]); } break;
+    case K_CKEYS: put_s(b, pc_sel_off() ? "HOLD" : cf_type_name(v)); b[10] = 0; break;
+    case K_PSTYLE: put_s(b, pc_sel_off() ? "-" : cf_adds_name(v)); break;
+    case K_VROT: if (v == 4) put_s(b, "Auto"); else put_u(b, (uint32_t)v); break;
+    case K_VSTYLE: put_s(b, PV_NAME[v]); break;
+    case K_SECRET: put_s(b, BNOTE_NAME[v]); break;
+    case K_PRATE: put_s(b, PA_RATE_NAME[v]); break;
+    case K_PK3: put_u(b, (uint32_t)v); break;
+    case K_GATE: put_s(put_u(b, (uint32_t)v * 5u), pf_strum() ? " ms" : " %"); break;
+    case K_CHPRE: case K_BSPRE:
+        if (!v)
+            put_s(b, "None");
+        else
+            prog_name(b, v - 1);
+        b[10] = 0;
+        break;
+    case K_BASSCH: put_u(b, (uint32_t)v + 1u); break;
+    case K_LOCK: put_s(b, v ? "On" : "Off"); break;
     case K_ARATE: put_s(b, RATE_NAME[v]); break;
     case K_ARP: put_s(b, v == 2 ? "Latch" : v ? "On" : "Off"); break;
     case K_NOTE: track_name(v, b); break;
@@ -621,7 +731,7 @@ static void knob_text(int k, char *b)
         b[10] = 0;                       /* (the knob row's width) */
         break;
     case K_ATM: put_s(b, AT_NAME[v]); break;
-    case K_CURVE: case K_ATS:
+    case K_CURVE: case K_ATS: case K_OCT: case K_NAMES: case K_BOCT:
         if (v > 0)
             put_u(put_s(b, "+"), (uint32_t)v);
         else if (v < 0)
@@ -650,6 +760,7 @@ static void track_regen(void)
     t->pat = euclid(t->steps, t->hits, t->rot);
 }
 
+static void octave(int d);
 static void knob_set(int k, int v)
 {
     int lo, hi;
@@ -664,11 +775,68 @@ static void knob_set(int k, int v)
         proj.cc[proj.bank][k - K_CC0] = (uint8_t)v;
     } else {
         switch (k) {
-        case K_ROOT: all_keys_up(); proj.root = (uint8_t)v; break;
-        case K_SCALE: all_keys_up(); proj.scale = (uint8_t)v; break;
+        case K_ROOT: all_keys_up(); proj.root = (uint8_t)v; pc_apply(); break;   /* (the chord engine hears the key) */
+        case K_SCALE: all_keys_up(); proj.scale = (uint8_t)v; pc_apply(); break;
         case K_VEL: proj.vel = (uint8_t)v; break;
         case K_HUMAN: proj.human = (uint8_t)v; break;
-        case K_AMODE: proj.arp_mode = (uint8_t)v; break;
+        case K_AMODE: proj.pf_mode = (uint8_t)v; pc_apply(); break;   /* the arpeggiator / strum */
+        case K_PRATE: proj.pf_rate = (uint8_t)v; break;
+        case K_PK3: proj.pf_oct = (uint8_t)v; pc_apply(); break;
+        case K_GATE:
+            if (pf_strum()) proj.strum_ms = (uint8_t)(v * 5);
+            else proj.pf_gate = (uint8_t)(v * 5);
+            break;
+        case K_LAYOUT:                           /* the algorithm: Top, Top Lock, Side, Side Lock */
+            all_keys_up();
+            proj.cf.algo = (uint8_t)v;
+            proj.lock = (uint8_t)pc_locking();
+            pc.sel = 0;
+            pc_apply();
+            break;
+        case K_KEYMODE: proj.cf.quantize = (uint8_t)v; pc_apply(); break;
+        case K_RAWCH: all_keys_up(); proj.raw_ch = (uint8_t)v; pc_apply(); break;
+        case K_TIGHT: proj.rec_tight = (uint8_t)v; pc_apply(); say("RECORD TIGHT", v ? "ON" : "OFF"); break;
+        case K_LINK:                             /* the PETAL Remote Script: hello, then the key goes both ways */
+            proj.live_link = (uint8_t)v;
+            pc.live_seen = 0;
+            ui.live_bank = 0;
+            if (v) { pc_live_hello(); pc_live_send_key(); }
+            say("LIVE LINK", v == 2 ? "ON, PLAY: LIVE" : v ? "ON" : "OFF");
+            break;
+        case K_SWING: proj.swing = (uint8_t)v; break;
+        case K_DVEL0: case K_DVEL1: case K_DVEL2: case K_DVEL3: proj.drum_vel[k - K_DVEL0] = (uint8_t)v; break;
+        case K_LV0: case K_LV1: case K_LV2: case K_LV3:   /* Live: the parameter follows (not saved here) */
+            pc.live_val[k - K_LV0] = (uint8_t)v;
+            pc_live_cc_out(LIVE_CC0 + (uint32_t)(k - K_LV0), (uint32_t)v);
+            return;
+        case K_CKEYS: case K_PSTYLE: case K_VROT: case K_VSTYLE: case K_SECRET: case K_NAMES: {
+            /* the button last pressed: its form (CoralFlower's) and voicing (PETAL's); a chord held changes live */
+            cf_form_t *fm = pc_form(pc_sel());
+            if (pc_sel_off())
+                return;                          /* (Top's HOLD key has no form) */
+            if (k == K_CKEYS) fm->type = (uint8_t)v;
+            else if (k == K_PSTYLE) fm->add = CF_ADDS[v];
+            else if (k == K_VROT) fm->inv = (int8_t)(v == 4 ? CF_INV_AUTO : v);
+            else if (k == K_VSTYLE) *pc_vstyle(pc_sel()) = (uint8_t)v;
+            else if (k == K_SECRET) fm->bass = (uint8_t)v;
+            else *pc_voct(pc_sel()) = (int8_t)v;
+            pc_apply();
+            break;
+        }
+        case K_BOCT: proj.bass_oct = (int8_t)v; pc_apply(); break;
+        case K_LOCK:
+            pc_lock_toggle();
+            say("LOCK", proj.lock ? "ON" : "OFF");
+            break;
+        case K_OCT: octave(v - proj.octave); return;
+        case K_CHPRE: proj.chord_prog = (uint8_t)v; pt_prog_chord(); break;   /* (each sends only its own) */
+        case K_BSPRE: proj.bass_prog = (uint8_t)v; pt_prog_bass(); break;
+        case K_BASS: proj.bass_mode = (uint8_t)v; pc_apply(); break;
+        case K_BASSCH:
+            all_keys_up();
+            proj.bass_ch = (uint8_t)v;
+            pt_programs(0);
+            break;
         case K_ARATE: proj.arp_rate = (uint8_t)v; break;
         case K_AOCT: proj.arp_oct = (uint8_t)v; break;
         case K_ARP:
@@ -689,16 +857,6 @@ static void knob_set(int k, int v)
         case K_SEQCH: engine_panic(); proj.seq_ch = (uint8_t)v; break;
         case K_MASTER: proj.master_cc = (uint8_t)v; ui.master_sent = -1; break;
         case K_GLOW: proj.glow = (uint8_t)v; break;
-        case K_SOUND:
-            if (!v)
-                gm_panic();
-            proj.sound = (uint8_t)(v ? SOUND_IN : SOUND_OFF);
-            break;
-        case K_SNDIN:
-            if (!v)
-                gm_panic();              /* notes from MIDI in may be sounding */
-            proj.in_mute = (uint8_t)!v;
-            break;
         case K_TEMPO:
             if (proj.clock == CLK_EXT)
                 return;                  /* following a clock from outside */
@@ -747,19 +905,24 @@ static void set_view(int v)
     ui.touched = -1;
 }
 
-static void octave(int d)
+static void octave(int d)                /* ChoralRoot's Transpose in octaves (-24 .. 24): new chords */
 {
     char t[8];
     int o = proj.octave + d;
-    if (o < -3 || o > 3)
+    if (o < -2 || o > 2)
         return;
     proj.octave = (int8_t)o;
-    put_note(t, proj.scale ? SCALE0_NOTE + proj.root + 12 * o : KEY0_NOTE + 12 * o);
-    say("LOWEST KEY", t);
+    t[0] = (char)(o > 0 ? '+' : o < 0 ? '-' : '0');
+    t[1] = (char)(o ? '0' + (o < 0 ? -o : o) : 0);
+    t[2] = 0;
+    say("OCTAVE", t);
+    pc_apply();
     mark_dirty();
 }
 
 #define ENV_TAP_MS 300u                  /* ENV: two presses this close lock sustain */
+#define LFO_HOLD_MS 250u                 /* LFO: a tap is LOCK, held this long the mod wheel */
+#define REC_HOLD_MS 800u                 /* REC (link On+PLAY): a tap is Live's Record, held this long all notes off */
 #define SAVE_HOLD_MS 1000u               /* SAVE held this long on Setup: Bluetooth by hand */
 static void bank_to(int b)                     /* the knob bank, with a word on the top bar */
 {
@@ -787,13 +950,29 @@ static void button_down(int b)
         ui.sustain = 1;
         break;
     }
-    case B_LFO: engine_mod(1); break;
+    case B_LFO: ui.lfo_down = 1; ui.lfo_mod = 0; ui.lfo_t = plat_ms(); break;   /* (a tap or a hold: lfo_poll) */
     case B_PLAY:
+        if ((ui.view == V_PLAY && ui.live_bank) || proj.live_link == 2) {   /* Live's transport: the LIVE bank, or the
+                                                                       * link's "On + PLAY" (Live's Start comes back as
+                                                                       * clock: the drums follow, Clock External) */
+            pc_live_cc_out(LIVE_CC_PLAY, 127);
+            put_s(ui.last, "Live: play / stop");
+            break;
+        }
         ui.playing = (uint8_t)!ui.playing;
         engine_play(ui.playing);
         put_s(ui.last, ui.playing ? "Start" : "Stop");
         break;
-    case B_REC: panic(); sp_event(SE_PANIC, 0, 0); break;
+    case B_REC:                          /* all notes off; Live link On+PLAY: a tap is Live's Record, held is all off */
+        if (proj.live_link == 2) {
+            ui.rec_down = 1;
+            ui.rec_held = 0;
+            ui.rec_t = plat_ms();
+        } else {
+            panic();
+            sp_event(SE_PANIC, 0, 0);
+        }
+        break;
     case B_OCTDN: octave(-1); break;
     case B_OCTUP: octave(1); break;
     case B_SAVE:
@@ -818,14 +997,48 @@ static void button_up(int b)
         ui.sustain = 0;
         cc(64, 0);
         break;
-    case B_LFO: engine_mod(0); break;
+    case B_REC:                          /* (link On+PLAY) let go before REC_HOLD_MS: Live's Record */
+        if (ui.rec_down && !ui.rec_held) {
+            pc_live_cc_out(LIVE_CC_REC, 127);
+            say("LIVE", "RECORD");
+        }
+        ui.rec_down = ui.rec_held = 0;
+        break;
+    case B_LFO:
+        if (ui.lfo_mod)
+            engine_mod(0);
+        else if (ui.lfo_down) {              /* a tap: the Lock algorithm on or off (the buttons latch) */
+            pc_lock_toggle();
+            say("LOCK", proj.lock ? "ON" : "OFF");
+            mark_dirty();
+        }
+        ui.lfo_down = ui.lfo_mod = 0;
+        break;
     case B_FX:
-        if (!ui.fx_used)
-            bank_to((proj.bank + 1) % NBANKS);
+        if (!ui.fx_used) {
+            if (ui.live_bank) {
+                ui.live_bank = 0;
+                bank_to(0);
+            } else if (proj.bank == NBANKS - 1 && proj.live_link) {
+                ui.live_bank = 1;
+                say_as("KNOB BANK", "LIVE", 0);
+            } else {
+                bank_to((proj.bank + 1) % NBANKS);
+            }
+        }
         ui.touched = -1;
         break;
     case B_HOME: set_view(V_PLAY); break;
-    case B_SEL: set_view(V_SCALE); break;
+    case B_SEL:                          /* SEL: the Keys page; again: its next page (key, chord editor, voice) */
+        if (ui.view == V_SCALE) {
+            static const char *const KP2[KEYS_PAGES] = {"KEY", "CHORD EDITOR", "VOICE AND BASS"};
+            ui.kpage = (uint8_t)((ui.kpage + 1u) % KEYS_PAGES);
+            ui.touched = -1;
+            say("KEYS", KP2[ui.kpage]);
+        } else {
+            set_view(V_SCALE);
+        }
+        break;
     case B_SEQ: set_view(V_SEQ); break;
     case B_ARP: set_view(V_ARP); break;
     case B_EDIT: set_view(V_SOUND); break;
@@ -833,6 +1046,11 @@ static void button_up(int b)
     case B_SAVE:
         if (ui.save_long)
             break;                       /* held: started Bluetooth, no save */
+        if (ui.view == V_PLAY && ui.live_bank) {   /* Live bank: launch the scene selected */
+            pc_live_cc_out(LIVE_CC_LAUNCH, 127);
+            say("LIVE", "LAUNCH SCENE");
+            break;
+        }
         if (ui.view == V_SETUP && ui.setup_pg == 2 && bt_stopped()) {   /* stopped after a crash: start it */
             plat_ble_start();
             say("BLUETOOTH", "STARTING");
@@ -914,6 +1132,17 @@ static void input(void)
             }
         }
     touch_events();
+    pc_poll();                                   /* the SUS window's end, the tempo */
+    pc_live_poll();                              /* the key changed here: to Live (the link on) */
+    if (ui.rec_down && !ui.rec_held && plat_ms() - ui.rec_t >= REC_HOLD_MS) {
+        ui.rec_held = 1;                         /* REC held: all notes off, now (not on release) */
+        panic();
+        sp_event(SE_PANIC, 0, 0);
+    }
+    if (ui.lfo_down && !ui.lfo_mod && plat_ms() - ui.lfo_t >= LFO_HOLD_MS) {
+        ui.lfo_mod = 1;                          /* held: the mod wheel, as CTL-1's LFO */
+        engine_mod(1);
+    }
     ch = btn ^ ui.btn;
     ui.btn = btn;
     for (i = 0; i < NB; i++)
@@ -929,8 +1158,43 @@ static void input(void)
     master_pot();
     if ((e = plat_enc(EN_SELECT)) != 0) {        /* the page's pages, as X0X (the dots on the knob row) */
         int d = e > 0 ? 1 : -1;
-        if (ui.view == V_PLAY && proj.bank + d >= 0 && proj.bank + d < NBANKS) {
+        if (ui.view == V_PLAY && ui.live_bank) {
+            if (d < 0) { ui.live_bank = 0; bank_to(NBANKS - 1); }
+        } else if (ui.view == V_PLAY && d > 0 && proj.bank == NBANKS - 1 && proj.live_link) {
+            ui.live_bank = 1;                    /* after D: the Live bank */
+            ui.touched = -1;
+            say_as("KNOB BANK", "LIVE", 0);
+        } else if (ui.view == V_PLAY && proj.bank + d >= 0 && proj.bank + d < NBANKS) {
             bank_to(proj.bank + d);
+        } else if (ui.view == V_SOUND) {         /* MIDI: its three pages, round */
+            static const char *const MP[MIDI_PAGES] = {"CHANNELS", "ABLETON LIVE", "DRUMS"};
+            ui.mpage = (uint8_t)((ui.mpage + (d > 0 ? 1 : MIDI_PAGES - 1)) % MIDI_PAGES);
+            ui.touched = -1;
+            say("MIDI", MP[ui.mpage]);
+        } else if (ui.view == V_SCALE && ui.kpage == 1) {   /* the chord editor: SELECT picks the button (CoralFlower) */
+            int nb = pc_nslots(), b = pc_sel(), i;
+            for (i = 0; i < nb; i++) {
+                b = (b + (d > 0 ? 1 : nb - 1)) % nb;
+                if (!cf_is_off(&proj.cf, b))
+                    break;
+            }
+            pc.sel = (uint8_t)b;
+            ui.touched = -1;
+            {
+                char t[24];
+                pc_form_text(t, b);
+                say("EDIT", t);
+            }
+        } else if (ui.view == V_SCALE) {         /* Keys: its three pages, round */
+            static const char *const KP[KEYS_PAGES] = {"KEY", "CHORD EDITOR", "VOICE AND BASS"};
+            ui.kpage = (uint8_t)((ui.kpage + (d > 0 ? 1 : KEYS_PAGES - 1)) % KEYS_PAGES);
+            ui.touched = -1;
+            say("KEYS", KP[ui.kpage]);
+        } else if (ui.view == V_ARP) {           /* Perform: Hold (ChoralRoot's CR_P_HOLD: the performance latches) */
+            proj.pf_latch = (uint8_t)!proj.pf_latch;
+            pc_apply();
+            say("LATCH", proj.pf_latch ? "ON" : "OFF");
+            mark_dirty();
         } else if (ui.view == V_SEQ && ui.track + d >= 0 && ui.track + d < NTRACKS) {
             ui.track = (uint8_t)(ui.track + d);
             ui.touched = -1;
@@ -947,24 +1211,27 @@ static void input(void)
             say("BLUETOOTH", "STARTING");
         }
     }
-    if ((e = plat_enc(EN_ALGO)) != 0) {
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.view == V_PLAY && ui.live_bank) {   /* Live bank: the scene */
+        pc_live_cc_out(LIVE_CC_SCENE, e > 0 ? 65u : 63u);
+    } else if (e != 0) {
         int c = clamp(proj.chan + e, 0, 15);
         if (c != proj.chan) {
             all_keys_up();               /* held notes end on the channel they started on */
             engine_panic();
             proj.chan = (uint8_t)c;
-            synth_program();
+            pt_programs(0);
             mark_dirty();
         }
     }
-    if ((e = plat_enc(EN_PRESET)) != 0) {
-        int p = clamp(proj.program + e, 0, 127);
-        if (p != proj.program) {
-            proj.program = (uint8_t)p;
-            play(0xC0u, (uint32_t)p, 0);
-            prog_name(put_s(put_u(ui.last, (uint32_t)p + 1u), " "), p);
-            mark_dirty();
-        }
+    if ((e = plat_enc(EN_PRESET)) != 0 && ui.view == V_PLAY && ui.live_bank) {   /* Live bank: the track */
+        pc_live_cc_out(LIVE_CC_TRACK, e > 0 ? 65u : 63u);
+    } else if (e != 0) {
+        int p = proj.chord_prog ? proj.chord_prog - 1 : -1;   /* PETAL: the next program change, round (MIDI) */
+        p = (p + (e > 0 ? 1 : -1) + 128) % 128;
+        proj.chord_prog = (uint8_t)(p + 1);
+        pt_prog_chord();
+        prog_name(put_s(put_u(ui.last, (uint32_t)p + 1u), " "), p);
+        mark_dirty();
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
@@ -1177,8 +1444,8 @@ static void draw_header(void)
     if (msg) {                                   /* what a button just did: the whole bar */
         int32_t w = text_w(&FONT_B, ui.msg[0]) + 8 + text_w(&FONT_B, ui.msg[1]);
         cv_round(0, 0, 240, HDR_H - 1, 4, K_HOT);
-        x = cv_text(120 - w / 2, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg[0], K_WHITE);
-        cv_text(x + 8, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg[1], K_WHITE);
+        x = cv_text(120 - w / 2, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg[0], K_ON_HOT);
+        cv_text(x + 8, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg[1], K_ON_HOT);
         cv_blit(0, 0);
         return;
     }
@@ -1218,21 +1485,42 @@ static int key_heard(int k)
     int n = key_notes(k, q);
     return n && (ui.heard[q[0] >> 5] >> (q[0] & 31) & 1u);
 }
-static int key_root(int k)
+/* the keys' lights from the chord engine (chord/petal_chord.c pc_lights): the chord block lit when on, else at the
+ * mid level; the tonic's root keys dim */
+static uint32_t pl_lit, pl_mid, pl_dim;
+static void pl_update(void)
 {
-    int w = key_white(k);
-    return proj.scale && w >= 0 && w % SCALE_LEN[proj.scale] == 0;
+    pc.show_sel = (uint8_t)(ui.view == V_SCALE && ui.kpage == 1);
+    pl_lit = pc_lights(&pl_mid, &pl_dim);
+}
+static int key_root(int k) { return (int)(pl_dim >> k & 1u); }
+static int key_type_lit(int k)                   /* a chord-block key (or LOCK) lit */
+{
+    uint8_t r = pc_role(k).role;
+    return (r == PC_MOD || r == PC_LOCK) && (pl_lit >> k & 1u);
+}
+static uint32_t type_keys(void)                  /* the chord block's keys (and LOCK) in the layout */
+{
+    uint32_t m = 0;
+    int k;
+    for (k = 0; k < NKEYS; k++) {
+        uint8_t r = pc_role(k).role;
+        if (r == PC_MOD || r == PC_LOCK)
+            m |= 1u << k;
+    }
+    return m;
 }
 static void draw_keys(int32_t y0, int32_t h)
 {
     int i, k;
+    pl_update();
     cv_round(3, y0 - 1, 16 * 14 + 1, h + 2, 3, K_LINE);
     for (i = 0; i < 16; i++) {
         int32_t x = 4 + i * 14;
         k = WHITE_K[i];
-        cv_round(x, y0, 13, h, 2, ui.keys >> k & 1u ? K_HOT : key_heard(k) ? K_COOL_T : K_KEYW);
+        cv_round(x, y0, 13, h, 2, ui.keys >> k & 1u ? K_HOLD : key_heard(k) ? K_COOL_T : K_KEYW);
         if (key_root(k))
-            cv_round(x + 4, y0 + h - 9, 5, 5, 2, K_HOT);
+            cv_round(x + 4, y0 + h - 9, 5, 5, 2, K_HOLD);
     }
     for (i = 0; i < 15; i++) {           /* a black key after each white one that has one */
         int32_t x = 4 + i * 14 + 9;
@@ -1269,63 +1557,192 @@ static void draw_ports(int32_t y0)
     }
 }
 
-static void draw_play(void)
+/* ChoralRoot's Chord view at the FM-1 screen's sizes: the Roman numeral (Key Mode), the name (root, the quality
+ * smaller on its baseline, the extensions raised in pink), the voiced notes low to high (extensions underlined), and
+ * the voicing */
+static int32_t chord_name_w(const pc_disp_t *d, const felucca_font_t *fr, const felucca_font_t *fq)
 {
-    cv_text(12, 4, &FONT_B, ui.last[0] ? ui.last : "Play a key", ui.last[0] ? K_TEXT : K_DIM);
-    draw_keys(32, 46);
-    draw_ports(86);
+    return text_w(fr, d->root) + (d->qual[0] ? 2 + text_w(fq, d->qual) : 0) + (d->sup[0] ? 3 + text_w(&FONT_S, d->sup) : 0);
+}
+static void draw_chord_at(const pc_disp_t *d, int32_t cx, int32_t y, int32_t maxw)   /* the name, centred on cx */
+{
+    const felucca_font_t *fr = &FONT_L, *fq = &FONT_M;
+    int32_t w = chord_name_w(d, fr, fq), x, top = y;
+    if (w > maxw) {                                        /* a long one: a size smaller */
+        fr = &FONT_M;
+        fq = &FONT_B;
+        w = chord_name_w(d, fr, fq);
+        top = y + 6;
+    }
+    x = cx - w / 2;
+    x = cv_text(x, top, fr, d->root, K_TEXT);
+    if (d->qual[0])
+        x = cv_text(x + 2, top + (fr == &FONT_L ? 8 : 6), fq, d->qual, K_TEXT);
+    if (d->sup[0])
+        cv_text(x + 3, top - 1, &FONT_S, d->sup, K_HOT);
+}
+static void draw_chord(const pc_disp_t *d, int32_t y) { draw_chord_at(d, 120, y, 228); }
+
+/* the petal ring: the twelve pitch classes as petals round the centre (C at the top, clockwise in semitones); the
+ * chord's notes pink, its root deep pink, the scale's outlined, the rest faint; the note performed brightest; the bass
+ * note's name in the centre, in mint */
+static void draw_ring(const pc_disp_t *d, int32_t cx, int32_t cy, int32_t r, int hot_pc)
+{
+    int pc;
+    for (pc = 0; pc < 12; pc++) {
+        float a = (float)pc * (6.2831853f / 12.0f) - 1.5707963f, c = fm_cosf(a), sn = fm_sinf(a);
+        int on = d->pcs >> pc & 1u, sc = d->scale >> pc & 1u;
+        uint16_t col = pc == hot_pc ? K_TEXT : on ? (pc == d->root_pc ? K_HOLD : K_HOT) : sc ? K_LINE : K_PANEL;
+        float rr = (float)r;
+        disc((float)cx + c * rr * 0.50f, (float)cy + sn * rr * 0.50f, rr * 0.13f, col);   /* the petal's base */
+        disc((float)cx + c * rr * 0.76f, (float)cy + sn * rr * 0.76f, rr * 0.21f, col);   /* .. its tip */
+        if (sc && !on && pc != hot_pc)                                                     /* in the scale: hollow */
+            disc((float)cx + c * rr * 0.76f, (float)cy + sn * rr * 0.76f, rr * 0.11f, K_BG);
+    }
+    disc((float)cx, (float)cy, (float)r * 0.30f, d->bass >= 0 ? K_COOL_T : K_PANEL);
+    if (d->bass >= 0)
+        text_c(cx, cy - 8, &FONT_S, NOTE_NAME[d->bass % 12], K_COOL_D);
 }
 
-static void draw_scale(void)
+static void draw_notes(const pc_disp_t *d, int32_t y, int hot)   /* the notes line (hot: the one performed) */
 {
-    char t[40], *b;
-    int i, len = SCALE_LEN[proj.scale];
-    if (!proj.scale) {
-        cv_text(12, 2, &FONT_B, "Chromatic", K_TEXT);
-        cv_text(12, 26, &FONT_XS, "The keys as a keyboard, every note.", K_DIM);
-        cv_text(12, 42, &FONT_XS, "KNOB 2 picks a scale.", K_DIM);
-        draw_keys(70, 46);
+    int32_t w[CF_MAX_NOTES], total = 0, x;
+    const felucca_font_t *f = d->n > 5 ? &FONT_S : &FONT_B;
+    int i, gap = d->n > 5 ? 6 : 9;
+    for (i = 0; i < d->n; i++)
+        total += (w[i] = text_w(f, d->note[i])) + (i ? gap : 0);
+    x = 120 - total / 2;
+    for (i = 0; i < d->n; i++) {
+        uint16_t c = i == hot ? K_HOT : d->ext[i] ? K_COOL_D : K_TEXT;
+        cv_text(x, y, f, d->note[i], c);
+        if (d->ext[i])                                     /* an extension: marked under, as ChoralRoot's */
+            cv_rect(x, y + 17, w[i], 2, K_COOL_D);
+        x += w[i] + gap;
+    }
+}
+
+static void draw_play(void)                      /* the chord: the petal ring, its name, its notes, the button */
+{
+    pc_disp_t d;
+    pc_display(&d);
+    draw_ring(&d, 50, 48, 46, -1);
+    if (!d.valid) {
+        cv_text(106, 12, &FONT_B, "Play a chord", K_DIM);
+        cv_text(106, 36, &FONT_XS, proj.cf.algo <= CF_ALG_TOP_LOCK ? "White: the scale" : "C4-G5: roots", K_DIM);
+        cv_text(106, 52, &FONT_XS, proj.cf.algo <= CF_ALG_TOP_LOCK ? "Black: chords" : "F3-B3: chords", K_DIM);
+        cv_text(106, 68, &FONT_XS, "SEL: edit them", K_DIM);
         return;
     }
-    b = put_s(t, NOTE_NAME[proj.root]);
-    put_s(put_s(b, " "), SCALE_NAME[proj.scale]);
-    cv_text(12, 2, &FONT_B, t, K_TEXT);
+    if (d.numeral[0])
+        text_c(171, 0, &FONT_S, d.numeral, K_COOL_D);
+    draw_chord_at(&d, 171, 18, 130);
+    text_c(171, 62, &FONT_XS, d.voicing, d.sounding ? K_DIM : K_LINE);
+    draw_notes(&d, 98, -1);
+}
+
+static void draw_buttons(int32_t y)              /* the chord buttons as tiles: each one's form; the one edited lit */
+{
+    int i, n = pc_nslots(), cols = n > 8 ? 6 : 4;
+    int32_t w = 232 / cols;
+    for (i = 0; i < n; i++) {
+        char lb[8];
+        int j, on = i == pc_sel(), held = pc.held_mod >> i & 1u;
+        int32_t x = 4 + (i % cols) * w, yy = y + (i / cols) * 22;
+        cv_round(x, yy, w - 3, 20, 4, on ? K_HOT : held ? K_HOT_T : K_PANEL);
+        if (cf_is_off(&proj.cf, i))
+            put_s(lb, "HOLD");
+        else {
+            cf_form_label(pc_form(i), lb);
+            for (j = 0; lb[j]; j++)          /* (the raised digits as plain ones in this font) */
+                if ((uint8_t)lb[j] >= 0x10u && (uint8_t)lb[j] <= 0x19u) lb[j] = (char)('0' + lb[j] - 0x10);
+            if (!lb[0]) put_s(lb, "-");
+        }
+        text_c(x + (w - 3) / 2, yy + 3, &FONT_XS, lb, on ? K_ON_HOT : K_TEXT);
+    }
+}
+
+static void draw_scale(void)                     /* Keys: the key; the button; the bass (SELECT) */
+{
+    char t[64], *b;
+    pc_disp_t d;
+    int i;
+    if (ui.kpage == 0) {
+        cf_spell_t sp;
+        cf_key_spell(proj.root % 12, proj.scale, &sp);
+        b = put_s(t, NOTE_NAME[proj.root]);
+        put_s(put_s(b, " "), CF_SCALES[proj.scale].name);
+        cv_text(12, 2, &FONT_B, t, K_TEXT);
+        b = t;
+        for (i = 0; i < 12; i++) {               /* the scale's notes, spelled for the key */
+            char pn[4];
+            if (!(CF_SCALES[proj.scale].mask >> i & 1u)) continue;
+            cf_pc_name((proj.root + i) % 12, &sp, pn);
+            if (b != t) b = put_s(b, " ");
+            b = put_s(b, pn);
+        }
+        cv_text(12, 22, &FONT_S, t, K_COOL_D);
+        b = put_s(put_s(t, ALGO_NAME[proj.cf.algo]), "   Quantize ");
+        put_s(b, QUANT_NAME[proj.cf.quantize]);
+        cv_text(12, 42, &FONT_XS, t, K_DIM);
+        cv_text(12, 58, &FONT_XS, proj.cf.algo <= CF_ALG_TOP_LOCK ? "White keys: the scale. Black keys: 11 chords."
+                                                                 : "F3-B3: 7 chords. C4 up: roots.", K_DIM);
+        draw_keys(80, 38);
+    } else if (ui.kpage == 1) {                  /* the button edited, and all of them */
+        b = put_u(put_s(t, "Chord editor: button "), (uint32_t)pc_sel() + 1u);
+        (void)b;
+        cv_text(12, 2, &FONT_B, t, K_TEXT);
+        pc_form_text(t, pc_sel());
+        cv_text(12, 20, &FONT_XS, t, K_COOL_D);
+        draw_buttons(36);
+        pc_display(&d);
+        if (d.valid) draw_notes(&d, 100, -1);
+    } else {                                     /* the button's voicing and octave; the bass */
+        pc_form_text(t, pc_sel());
+        cv_text(12, 2, &FONT_B, t, K_TEXT);
+        b = put_s(put_u(put_s(t, "Button "), (uint32_t)pc_sel() + 1u), ": octave ");
+        if (*pc_voct(pc_sel()) > 0) b = put_s(b, "+");
+        if (*pc_voct(pc_sel()) < 0) b = put_s(b, "-");
+        put_u(b, (uint32_t)(*pc_voct(pc_sel()) < 0 ? -*pc_voct(pc_sel()) : *pc_voct(pc_sel())));
+        cv_text(12, 22, &FONT_XS, t, K_COOL_D);
+        cv_text(12, 38, &FONT_XS, "KNOB 3 its voicing, KNOB 4 its octave", K_DIM);
+        cv_text(12, 52, &FONT_XS, "(the button: the chord editor's)", K_DIM);
+        b = put_u(put_s(t, "Bass: channel "), proj.bass_ch + 1u);
+        put_s(put_s(b, ", "), CBASS_NAME[proj.bass_mode]);
+        cv_text(12, 72, &FONT_XS, t, proj.bass_mode ? K_TEXT : K_DIM);
+        cv_text(12, 88, &FONT_XS, proj.bass_mode == 2 ? "Under chords and single notes." : proj.bass_mode ? "Under every chord."
+                                                                                                        : "KNOB 1: bass on.", K_DIM);
+    }
+}
+
+static void draw_arp(void)                       /* Perform: the arpeggiator or the strum, the note playing lit */
+{
+    char t[48], *b, v[16];
+    pc_disp_t d;
+    int pos = pc_perform_pos(), i;
+    pc_display(&d);
+    cv_text(12, 2, &FONT_B, PA_NAME[proj.pf_mode], proj.pf_mode ? K_HOT : K_TEXT);
     b = t;
-    for (i = 0; i < len; i++) {
-        if (i)
-            b = put_s(b, " ");
-        b = put_s(b, NOTE_NAME[(proj.root + SCALE_IV[proj.scale][i]) % 12]);
+    if (proj.pf_mode) {
+        knob_text(pf_strum() ? K_GATE : K_PRATE, v);
+        b = put_s(b, v);
+        if (!pf_strum()) { knob_text(K_PK3, v); b = put_s(put_s(put_s(b, "   "), v), " oct"); }
+        if (proj.pf_latch) b = put_s(b, "   latch");
+        if (proj.rec_tight && pf_strum()) put_s(b, "   (tight: chords)");
+    } else {
+        put_s(b, "KNOB 1: Up, Down, ... Strum.");
     }
-    cv_text(12, 22, &FONT_S, t, K_COOL_D);
-    cv_text(12, 42, &FONT_XS, "White keys: the scale. Black keys: its chords.", K_DIM);
-    draw_keys(70, 46);
-}
-
-static void draw_arp(void)
-{
-    char t[40], *b;
-    uint8_t pool[16];
-    int n = eng_pool(pool), i, on = eng_arp_note();
-    cv_text(12, 2, &FONT_B, proj.arp_on ? "Arp on" : "Arp off", proj.arp_on ? K_HOT : K_TEXT);
-    b = put_s(t, ARP_NAME[proj.arp_mode]);
-    b = put_s(put_s(b, "  "), RATE_NAME[proj.arp_rate]);
-    b = put_u(put_s(b, "  "), proj.arp_oct);
-    b = put_s(b, proj.arp_oct > 1 ? " octaves" : " octave");
-    if (proj.arp_latch)
-        put_s(b, "  latch");
     cv_text(12, 22, &FONT_XS, t, K_DIM);
-    if (!proj.arp_on) {
-        cv_text(12, 50, &FONT_XS, "KNOB 1 turns it on; then hold notes or chords.", K_DIM);
+    if (!d.valid) {
+        cv_text(12, 50, &FONT_XS, "Play a chord.", K_DIM);
         return;
     }
-    if (!n)
-        cv_text(12, 50, &FONT_XS, "Hold notes or a chord.", K_DIM);
-    for (i = 0; i < n; i++) {            /* the notes it plays; the one sounding bright */
-        int32_t x = 8 + (i % 8) * 29, y = 46 + (i / 8) * 30;
-        int hot = on >= 0 && on % 12 == pool[i] % 12;
-        put_note(t, pool[i]);
-        cv_round(x, y, 27, 24, 5, hot ? K_HOT : K_HOT_T);
-        text_c(x + 13, y + 4, &FONT_XS, t, hot ? K_WHITE : K_TEXT);
+    draw_ring(&d, 34, 70, 32, pos >= 0 && pos < d.n ? d.note_pc[pos] : -1);
+    draw_chord_at(&d, 150, 40, 168);
+    for (i = 0; i < d.n; i++) {
+        int32_t w = 168 / (d.n ? d.n : 1), x = 70 + i * w;
+        int hot = i == pos;
+        cv_round(x + 1, 82, w - 2, 24, 5, hot ? K_HOT : K_HOT_T);
+        text_c(x + w / 2, 86, &FONT_XS, d.note[i], hot ? K_ON_HOT : K_TEXT);
     }
 }
 
@@ -1370,7 +1787,7 @@ static void draw_seq(void)
             uint16_t c;
             if (s >= k->steps)
                 continue;
-            c = on ? (k->mute ? K_LINE : cur ? K_TEXT : K_HOT) : cur ? K_DIM : (s % 4 ? K_KEYW : K_HOT_T);
+            c = on ? (k->mute ? K_MUTE : cur ? K_TEXT : K_HOT) : cur ? K_DIM : (s % 4 ? K_STEP : K_BEAT);
             cv_round(x, y, 11, 22, 3, c);
         }
     }
@@ -1484,7 +1901,7 @@ static void draw_setup(void)                     /* the settings below; what the
         return;
     }
     cv_text(10, 2, &FONT_S, "MIDI", K_TEXT);
-    cv_text(236 - text_w(&FONT_XS, "CTL-1 " APP_VERSION), 4, &FONT_XS, "CTL-1 " APP_VERSION, K_DIM);
+    cv_text(236 - text_w(&FONT_XS, "PETAL " APP_VERSION), 4, &FONT_XS, "PETAL " APP_VERSION, K_DIM);
     b = put_u(put_s(t, "USB   in "), plat_midi_count(PORT_USB, 0));
     put_u(put_s(b, "   out "), plat_midi_count(PORT_USB, 1));
     cv_text(10, y, &FONT_XS, t, K_DIM);
@@ -1504,25 +1921,59 @@ static void draw_setup(void)                     /* the settings below; what the
     cv_text(10, 88, &FONT_XS, "REC held at power-on: update mode.", K_DIM);
 }
 
-static void draw_sound(void)                     /* the onboard GM synth: what it plays, and its load */
+static void draw_sound(void)                     /* MIDI: channels, Ableton Live, the drums (SELECT) */
 {
-    char t[40];
-    uint32_t p = gm_program[proj.chan];
-    if (proj.sound == SOUND_OFF) {
-        cv_text(12, 2, &FONT_B, "Off", K_TEXT);
-        cv_text(12, 24, &FONT_XS, "KNOB 1 turns the onboard GM sounds on.", K_DIM);
+    char t[48], *b;
+    int i;
+    if (ui.mpage == 1) {                         /* Ableton Live */
+        cv_text(12, 2, &FONT_B, "Ableton Live", K_TEXT);
+        if (!proj.live_link)
+            cv_text(12, 22, &FONT_XS, "Live link off: KNOB 3 turns it on", K_DIM);
+        else
+            cv_text(12, 22, &FONT_XS, pc.live_seen ? "Linked: key, scale and the Live bank" : "Waiting for the PETAL script",
+                    pc.live_seen ? K_COOL_D : K_HOT);
+        b = put_s(t, "Track ");
+        put_s(b, pc.live_name[4][0] ? pc.live_name[4] : "-");
+        cv_text(12, 40, &FONT_XS, t, K_DIM);
+        b = put_s(t, "Device ");
+        put_s(b, pc.live_name[5][0] ? pc.live_name[5] : "-");
+        cv_text(12, 56, &FONT_XS, t, K_DIM);
+        cv_text(12, 76, &FONT_XS, proj.rec_tight ? "Record tight: chords land on the grid" : "Record tight off", K_DIM);
+        b = put_s(t, "Keys pressed ");
+        if (proj.raw_ch) put_u(put_s(b, "on ch "), proj.raw_ch); else put_s(b, "not sent");
+        cv_text(12, 92, &FONT_XS, t, K_DIM);
         return;
     }
-    cv_text(12, 2, &FONT_B, proj.chan == 9 ? "Drum kit" : GM_PROGRAM[p], K_TEXT);
-    if (proj.chan == 9)
-        put_s(t, "GM drums, channel 10");
-    else
-        put_u(put_s(t, "GM program "), p + 1u);
-    cv_text(12, 22, &FONT_XS, t, K_DIM);
-    cv_text(12, 46, &FONT_XS, proj.in_mute ? "Plays the keys (not MIDI in)" : "Plays the keys and MIDI in", K_DIM);
-    cv_text(12, 64, &FONT_XS, "PRESETS picks the sound.", K_DIM);
-    put_s(put_u(put_s(put_u(put_s(t, "Voices "), gm_voices), "    CPU "), plat_cpu_pct()), "%");
-    cv_text(12, 90, &FONT_XS, t, K_DIM);
+    if (ui.mpage == 2) {                         /* the drums: notes and velocities */
+        static const char *const TR[NTRACKS] = {"Kick", "Snare", "Hat", "Tom"};
+        cv_text(12, 2, &FONT_B, "Drums", K_TEXT);
+        b = put_u(put_s(t, "Channel "), proj.seq_ch + 1u);
+        b = put_s(b, "   Swing ");
+        put_s(b, proj.swing ? (proj.swing == 1 ? "58 %" : proj.swing == 2 ? "67 %" : "75 %") : "off");
+        cv_text(12, 22, &FONT_XS, t, K_COOL_D);
+        for (i = 0; i < NTRACKS; i++) {
+            int32_t y = 42 + i * 18, w = proj.drum_vel[i] * 120 / 127;
+            cv_text(12, y, &FONT_XS, TR[i], K_DIM);
+            cv_round(70, y + 3, 124, 9, 4, K_PANEL);
+            cv_round(72, y + 5, w, 5, 2, K_HOT);
+            put_u(t, proj.drum_vel[i]);
+            cv_text(202, y, &FONT_XS, t, K_TEXT);
+        }
+        return;
+    }
+    cv_text(12, 2, &FONT_B, "MIDI out", K_TEXT);
+    b = put_u(put_s(t, "Chords ch "), proj.chan + 1u);
+    b = put_u(put_s(b, "   Bass ch "), proj.bass_ch + 1u);
+    put_u(put_s(b, "   Drums ch "), proj.seq_ch + 1u);
+    cv_text(12, 24, &FONT_XS, t, K_COOL_D);
+    b = put_s(t, "Chord program ");
+    if (proj.chord_prog) prog_name(b, proj.chord_prog - 1u); else put_s(b, "none");
+    cv_text(12, 44, &FONT_XS, t, K_DIM);
+    b = put_s(t, "Bass program ");
+    if (proj.bass_prog) prog_name(b, proj.bass_prog - 1u); else put_s(b, "none");
+    cv_text(12, 60, &FONT_XS, t, K_DIM);
+    cv_text(12, 82, &FONT_XS, "SELECT: Ableton Live, then the drums.", K_DIM);
+    cv_text(12, 96, &FONT_XS, "ALGORITHM: the chord channel.", K_DIM);
 }
 
 static void draw_main(void)
@@ -1536,7 +1987,34 @@ static void draw_main(void)
     h = hash(hash(h, proj.root | proj.scale << 4 | proj.arp_on << 8 | proj.arp_mode << 9 | proj.arp_rate << 12 |
                          proj.arp_oct << 15 | proj.arp_latch << 17 | ui.track << 18),
              (uint32_t)eng_arp_note());
-    h = hash(hash_s(h, ui.last), proj.sound | (uint32_t)proj.chan << 4);
+    h = hash(hash_s(h, ui.last), (uint32_t)proj.chan << 4 | (uint32_t)proj.cf.algo << 8 | (uint32_t)proj.cf.quantize << 10 |
+                                     (uint32_t)ui.kpage << 14 | (uint32_t)pc.sel << 16 | (uint32_t)proj.pf_mode << 20 |
+                                     (uint32_t)proj.pf_latch << 24 | (uint32_t)proj.pf_rate << 25);
+    {   /* the chord shown, the button edited, the note performed; every button's form and voicing */
+        pc_disp_t d;
+        int j;
+        pc_display(&d);
+        h = hash(hash_s(hash_s(hash_s(hash_s(h, d.root), d.qual), d.numeral), d.voicing), d.valid | d.sounding << 1 | d.n << 2);
+        for (j = 0; j < d.n; j++)
+            h = hash_s(h, d.note[j]);
+        h = hash(hash(h, (uint32_t)pc_perform_pos()), pl_lit ^ pl_mid * 3u);
+        for (j = 0; j < pc_nslots(); j++) {
+            const cf_form_t *fm = pc_form(j);
+            h = hash(h, (uint32_t)fm->type | (uint32_t)fm->add << 4 | (uint32_t)(uint8_t)fm->inv << 16 | (uint32_t)fm->bass << 24 |
+                            (uint32_t)*pc_vstyle(j) << 27);
+            h = hash(h, (uint32_t)(uint8_t)*pc_voct(j));
+        }
+        h = hash(h, (uint32_t)ui.mpage | (uint32_t)ui.live_bank << 2 | (uint32_t)proj.live_link << 3 | (uint32_t)pc.live_seen << 4 |
+                        (uint32_t)proj.raw_ch << 14 | (uint32_t)proj.rec_tight << 19 | (uint32_t)proj.swing << 20 |
+                        (uint32_t)pc.held_mod << 22);
+        for (j = 0; j < 7; j++)
+            h = hash_s(h, pc.live_name[j]);
+        for (j = 0; j < 4; j++)
+            h = hash(h, (uint32_t)pc.live_val[j] | (uint32_t)proj.drum_vel[j] << 8);
+        h = hash(h, (uint32_t)proj.bass_mode | (uint32_t)(proj.bass_oct + 2) << 4 | (uint32_t)proj.pf_oct << 8 |
+                        (uint32_t)proj.pf_gate << 11 | (uint32_t)proj.strum_ms << 18 | (uint32_t)proj.chord_prog << 26);
+        h = hash(h, proj.bass_prog);
+    }
     for (p = 0; p < NPORTS; p++)
         h = hash(h, (uint32_t)lit((int)p, 0) | (uint32_t)lit((int)p, 1) << 1);
     h = hash(h, (uint32_t)plat_ble_state() | (uint32_t)plat_ble_connected() << 4 | (uint32_t)plat_ble_device() << 5 |
@@ -1548,9 +2026,6 @@ static void draw_main(void)
             h = hash(hash(h, proj.trk[i].pat | (uint32_t)proj.trk[i].steps << 16 | proj.trk[i].mute << 21 |
                                  (uint32_t)proj.trk[i].note << 22),
                      (uint32_t)eng_track_pos(i));
-    if (ui.view == V_SOUND)
-        h = hash(hash(h, gm_voices | proj.sound << 8 | proj.in_mute << 12 | (uint32_t)gm_program[proj.chan] << 16),
-                 plat_cpu_pct());
     if (ui.view == V_SETUP && ui.setup_pg == 2) {
         char name[21];
         int k, rssi = 0;
@@ -1581,12 +2056,35 @@ static void draw_main(void)
     cv_blit(0, MAIN_Y);
 }
 
-/* the status line, on every page: the lowest key, the arp and sustain, and the program */
+/* the chord's short name for the status line: "Cm7", "Fsus" (root, quality, extensions without spaces) */
+static void b_name(char *t, const pc_disp_t *d)
+{
+    char *b = t;
+    const char *p;
+    t[0] = 0;
+    if (!d->valid)
+        return;
+    b = put_s(put_s(b, d->root), d->qual);
+    for (p = d->sup; *p && b - t < 22; p++)
+        if (*p != ' ')
+            *b++ = *p;
+    *b = 0;
+}
+
+/* the status line, on every page: the chord, the layout and LOCK, Perform, sustain, the program sent */
 static void draw_status(void)
 {
     char t[24];
     int32_t x;
-    uint32_t h = hash(hash(hash(2166136261u, (uint32_t)(proj.octave + 3) | proj.scale << 4 | proj.root << 8 |
+    pc_disp_t d;
+    uint32_t h;
+    pc_display(&d);
+    b_name(t, &d);
+    h = hash(hash(hash(hash_s(2166136261u, t), (uint32_t)(proj.octave + 3) | proj.scale << 4 | proj.root << 9 |
+                                                 (uint32_t)proj.cf.algo << 17 | (uint32_t)proj.lock << 19 |
+                                                 (uint32_t)proj.pf_mode << 20 | (uint32_t)proj.pf_latch << 24 |
+                                                 (uint32_t)proj.live_link << 29 | (uint32_t)pc.live_seen << 30 |
+                                                 (uint32_t)proj.chord_prog << 25 |
                                                  ui.sustain << 12 | ui.sus_lock << 16 | proj.arp_on << 13 | proj.arp_latch << 14 |
                                                  (uint32_t)(eng_mod_val() != 0) << 15),
                            proj.program | proj.sound << 8 | (uint32_t)proj.chan << 12), ui.view);
@@ -1594,16 +2092,24 @@ static void draw_status(void)
         return;
     ui.sig[3] = h;
     cv_begin(240, STAT_H, K_BG);
-    put_note(put_s(t, "Lowest "), proj.scale ? SCALE0_NOTE + proj.root + 12 * proj.octave : KEY0_NOTE + 12 * proj.octave);
-    x = cv_text(4, vc(&FONT_XS, 0, 15), &FONT_XS, t, K_DIM) + 8;
-    if (proj.arp_on)
-        x += tag(x, 0, proj.arp_latch ? "LATCH" : "ARP", K_HOT_T, K_HOT) + 4;
+    if (!t[0])
+        put_s(t, "PETAL");
+    x = cv_text(4, vc(&FONT_XS, 0, 15), &FONT_XS, t, d.sounding ? K_TEXT : K_DIM) + 8;   /* the chord shown */
+    x += tag(x, 0, proj.cf.algo <= CF_ALG_TOP_LOCK ? "TOP" : "SIDE", K_COOL_T, K_COOL_D) + 4;
+    if (pc_locking())
+        x += tag(x, 0, "LOCK", K_COOL_T, K_COOL_D) + 4;
+    if (proj.live_link)
+        x += tag(x, 0, "LIVE", pc.live_seen ? K_COOL_T : K_HOT_T, pc.live_seen ? K_COOL_D : K_HOT) + 4;
+    if (proj.pf_mode)
+        x += tag(x, 0, proj.pf_latch ? "LATCH" : pf_strum() ? "STRUM" : "ARP", K_HOT_T, K_HOT) + 4;
     if (ui.sustain)
         x += tag(x, 0, ui.sus_lock ? "SUS LOCK" : "SUSTAIN", K_HOT_T, K_HOT) + 4;
     if (eng_mod_val())
         tag(x, 0, "MOD", K_HOT_T, K_HOT);
-    prog_name(t, proj.program);
-    text_r(236, vc(&FONT_XS, 0, 15), &FONT_XS, t, K_TEXT);
+    if (proj.chord_prog) {                       /* the program change sent, if one */
+        prog_name(t, proj.chord_prog - 1u);
+        text_r(236, vc(&FONT_XS, 0, 15), &FONT_XS, t, K_TEXT);
+    }
     cv_blit(0, STAT_Y);
 }
 
@@ -1612,16 +2118,20 @@ static void draw_status(void)
  * its value; under them, the footer: what the page's buttons and keys do */
 static void knob_tag(char *t, int *dots, int *cur)
 {
-    static const char *const T[NVIEWS] = {"BANK", "KEYS", "ARP", "TRACK", "SOUND", "SETUP"};
+    static const char *const T[NVIEWS] = {"BANK", "KEYS", "PERFORM", "TRACK", "MIDI", "SETUP"};
     char *b = put_s(t, T[ui.view]);
     *dots = 0;
-    if (ui.view == V_PLAY) {
+    if (ui.view == V_PLAY && ui.live_bank) {     /* the Live bank: the device's parameters */
+        put_s(t, "LIVE");
+        *dots = NBANKS + 1;
+        *cur = NBANKS;
+    } else if (ui.view == V_PLAY) {
         b[0] = ' ';
         b[1] = (char)('A' + proj.bank);
         b[2] = 0;
         if (fx_cc())
             put_s(b + 2, ": CC NUMBERS");
-        *dots = NBANKS;
+        *dots = proj.live_link ? NBANKS + 1 : NBANKS;
         *cur = proj.bank;
     } else if (ui.view == V_SEQ) {
         put_u(put_s(b, " "), ui.track + 1u);
@@ -1640,18 +2150,30 @@ static void footer_text(const char **a, const char **b, const char **c)
 {
     *a = *b = *c = 0;
     switch (ui.view) {
-    case V_PLAY: *a = "SELECT, FX: BANK"; *b = "HOLD FX: SET CC"; *c = "ENV X2: SUS LOCK"; break;
-    case V_SCALE:
-        if (proj.scale) {
-            *a = "WHITE: THE SCALE";
-            *b = "BLACK: ITS CHORDS";
+    case V_PLAY:
+        if (ui.live_bank) {                      /* the Live bank: what the other controls do here */
+            *a = "PRESETS: TRACK";
+            *b = "ALGO: SCENE";
+            *c = "SAVE: LAUNCH";
         } else {
-            *a = "KNOB 2: A SCALE";
+            *a = "SELECT, FX: BANK";
+            *b = "HOLD FX: SET CC";
+            *c = "ENV X2: SUS LOCK";
         }
         break;
-    case V_ARP: *a = "HOLD NOTES OR A CHORD"; *b = "KNOB 1: OFF, ON, LATCH"; break;
+    case V_SCALE:
+        *a = "SELECT: PAGE";
+        if (ui.kpage == 1) {
+            *a = "SELECT: BUTTON";
+            *b = "SEL: NEXT PAGE";
+        } else {
+            *a = "SEL OR SELECT: PAGE";
+            *b = "LFO TAP: LOCK";
+        }
+        break;
+    case V_ARP: *a = "HOLD A CHORD"; *b = "SELECT: LATCH"; break;
     case V_SEQ: *a = "WHITE: STEPS"; *b = "SELECT, BLACK 1-4: TRACK"; *c = "5-8: MUTE"; break;
-    case V_SOUND: *a = "PRESETS: THE SOUND"; *b = "MASTER: VOLUME"; break;
+    case V_SOUND: *a = "SELECT: PAGE"; *b = ui.mpage ? "" : "PRESETS: PROGRAM"; break;
     default:
         if (ui.setup_pg == 2) {
             *a = "SELECT: SETUP";
@@ -1676,7 +2198,7 @@ static void footer_text(const char **a, const char **b, const char **c)
 }
 static int knob_switch(int k)                    /* a few named positions: pips, not an arc */
 {
-    return k == K_ARP || k == K_CLOCK || k == K_GLOW || k == K_SOUND || k == K_SNDIN || k == K_AOCT ||
+    return k == K_ARP || k == K_LAYOUT || k == K_BASS || k == K_LOCK || k == K_TIGHT || k == K_CLOCK || k == K_GLOW || k == K_SOUND || k == K_SNDIN || k == K_AOCT ||
            k == K_TOUCH || k == K_ATM || k == K_BT;
 }
 
@@ -1785,14 +2307,17 @@ static void leds(void)
                 k |= 1u << BLACK_K[4 + i];
         }
     } else {
+        pl_update();
         for (i = 0; i < NKEYS; i++) {
-            if ((ui.keys >> i & 1u) || key_heard((int)i))
+            if ((ui.keys >> i & 1u) || key_heard((int)i) || key_type_lit((int)i))
                 k |= 1u << i;
             else if (key_root((int)i))
                 dk |= 1u << i;
         }
     }
     plat_lights(b, k, db, dk, proj.glow);
+    /* PETAL: the chord-type keys backlit at the steady mid level (whatever Glow says), lit when on or held */
+    plat_lights_mid(0, ui.view == V_SEQ ? 0u : type_keys() & ~k);
 }
 
 /* AUTOSAVE: a few seconds after a change, when nothing is held or touched (a flash erase stops
@@ -1816,8 +2341,7 @@ static void autosave(void)
  * words are said in full by the words file (firmware/words.tsv); the rest is said here in words. */
 static char sp_buf[ANN_MAX + 1] SP_POOL;
 static uint32_t sp_n;
-static const char *const SCALE_SAID[NSCALES] = {"chromatic", "major", "minor", "dorian", "mixolydian",
-                                                "harmonic minor", "pentatonic", "pentatonic minor", "blues"};
+
 static const char *const CLOCK_SAID[NCLK] = {"internal and sent out", "internal only", "external"};
 static const char *const AT_SAID[NAT] = {"off", "per note", "for the channel"};
 static const char *const DRUM_SAID[21] = {"acoustic kick", "kick", "rimshot", "snare", "clap", "electric snare",
@@ -1891,7 +2415,7 @@ static void sp_knob(int k)                       /* a knob's readout: its name, 
     sp_cat(k <= K_CC3 ? ", " : " ");
     switch (k) {
     case K_CC0: case K_CC1: case K_CC2: case K_CC3: sp_cc((uint32_t)v); return;
-    case K_SCALE: sp_cat(SCALE_SAID[v]); return;
+    case K_SCALE: sp_cat(SCALE_NAME_OF(v)); return;
     case K_CLOCK: sp_cat(CLOCK_SAID[v]); return;
     case K_TOUCH: sp_cat(v ? "from the keys" : "fixed"); return;
     case K_ATM: sp_cat(AT_SAID[v]); return;
@@ -1918,10 +2442,8 @@ static void sp_program(void)                     /* "Program 53, Choir Aahs" */
     sp_n = 0;
     sp_cat("Program ");
     sp_num(proj.program + 1u);
-    if (proj.sound != SOUND_OFF) {
-        sp_cat(", ");
-        sp_cat(proj.chan == 9 ? "drum kit" : GM_PROGRAM[proj.program]);
-    }
+    sp_cat(", ");                                 /* (what a GM synth receiving it plays) */
+    sp_cat(proj.chan == 9 ? "drum kit" : GM_PROGRAM[proj.program]);
 }
 static void sp_channel(void)
 {
@@ -1997,16 +2519,18 @@ static void sp_screen(int all)
         return;
     switch (ui.view) {
     case V_SCALE:
-        if (!proj.scale) {
-            sp_cat(". The keys play every note");
-            break;
-        }
-        sp_cat(". Notes ");                      /* the white keys' (the black keys: the chords on them) */
-        for (i = 0; i < SCALE_LEN[proj.scale]; i++) {
-            const char *nm = NOTE_NAME[(proj.root + SCALE_IV[proj.scale][i]) % 12];
-            if (i)                               /* "D and D sharp": a note and its sharp, together */
-                sp_cat(nm[0] == NOTE_NAME[(proj.root + SCALE_IV[proj.scale][i - 1]) % 12][0] ? " and " : ", ");
-            sp_cat(nm);
+        sp_cat(". Notes ");                      /* the scale's, from the tonic */
+        {
+            int prev = -1;
+            for (i = 0; i < 12; i++) {
+                int pc = (proj.root + i) % 12;
+                if (!(CF_SCALES[proj.scale].mask >> i & 1u))
+                    continue;
+                if (prev >= 0)                   /* "D and D sharp": a note and its sharp, together */
+                    sp_cat(NOTE_NAME[pc][0] == NOTE_NAME[prev][0] ? " and " : ", ");
+                sp_cat(NOTE_NAME[pc]);
+                prev = pc;
+            }
         }
         break;
     case V_SEQ: {
@@ -2028,20 +2552,13 @@ static void sp_screen(int all)
             }
         break;
     }
-    case V_SOUND:
-        if (proj.sound == SOUND_OFF) {
-            sp_cat(". The onboard sounds are off");
-            break;
-        }
-        sp_cat(". Sound ");
-        if (proj.chan == 9) {
-            sp_cat("drum kit");
-        } else {
-            sp_cat(GM_PROGRAM[gm_program[proj.chan]]);
-            sp_cat(", program ");
-            sp_num(gm_program[proj.chan] + 1u);
-        }
-        sp_cat(proj.in_mute ? ". It plays the keys, not MIDI in" : ". It plays the keys and MIDI in");
+    case V_SOUND:                                     /* MIDI: where the parts go */
+        sp_cat(". Chords on channel ");
+        sp_num(proj.chan + 1u);
+        sp_cat(", bass on channel ");
+        sp_num(proj.bass_ch + 1u);
+        sp_cat(", drums on channel ");
+        sp_num(proj.seq_ch + 1u);
         break;
     case V_SETUP:
         if (ui.setup_pg == 2)
@@ -2072,7 +2589,7 @@ static void sp_screen(int all)
         sp_num(plat_midi_count(PORT_USB, 1));
         sp_cat(". TRS in ");
         sp_num(plat_midi_count(PORT_TRS, 0));
-        sp_cat(". CTL-1 " APP_VERSION);
+        sp_cat(". PETAL " APP_VERSION);
         break;
     default: break;
     }
@@ -2088,16 +2605,16 @@ static void sp_screen(int all)
     if (ui.view == V_SEQ || ui.view == V_SETUP)       /* the status line where it matters (and fits) */
         return;
     if (ui.view != V_SOUND) {
-        sp_cat(". Lowest key ");
-        sp_note(proj.scale ? SCALE0_NOTE + proj.root + 12 * proj.octave : KEY0_NOTE + 12 * proj.octave);
+        sp_cat(". Key ");
+        sp_cat(NOTE_NAME[proj.root]);
+        sp_cat(" ");
+        sp_cat(SCALE_NAME_OF(proj.scale));
     }
-    if (ui.view == V_PLAY || ui.view == V_ARP) {
+    if ((ui.view == V_PLAY || ui.view == V_ARP) && proj.chord_prog) {   /* a program change chosen: which */
         sp_cat(". Program ");
-        sp_num(proj.program + 1u);
-        if (proj.sound != SOUND_OFF) {
-            sp_cat(", ");
-            sp_cat(proj.chan == 9 ? "drum kit" : GM_PROGRAM[proj.program]);
-        }
+        sp_num(proj.chord_prog);
+        sp_cat(", ");
+        sp_cat(proj.chan == 9 ? "drum kit" : GM_PROGRAM[proj.chord_prog - 1u]);
     }
     if (proj.arp_on && ui.view != V_ARP)
         sp_cat(proj.arp_latch ? ". Arp latched" : ". Arp on");
@@ -2392,7 +2909,8 @@ void ui_init(void)
     lcd_fill(0, 0, 240, 240, K_BG);
     touch_on(0);
     touch_apply();                       /* Touch as saved */
-    synth_program();                     /* the saved program, which the screen shows */
+    pc_init();                           /* PETAL: the chord engine (a second start ends what sounds first) */
+    pt_programs(0);                      /* the program changes chosen, sent */
 }
 
 static void dev_scan(void);

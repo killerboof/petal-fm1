@@ -6,10 +6,12 @@
 #include <stdint.h>
 #include "plat.h"
 #include "gm.h"
+#include "petal/petal_core.h"           /* PETAL's tables (the knob banks' controllers, note names) */
+#include "flower/cf_chord.h"             /* CoralFlower's chord model (GPL-3.0-only): the chords, scales, forms */
 
-#define APP_NAME "CTL-1"
-#define APP_TAGLINE "A MIDI controller for the FM-1"
-#define APP_BLOCK 256u                   /* the GM synth's block: 5.8 ms at 44.1 kHz */
+#define APP_NAME "PETAL"
+#define APP_TAGLINE "Chords for the FM-1, on CTL-1"
+#define APP_BLOCK 256u                   /* the audio block (silent: PETAL is MIDI only) */
 
 /* the store: the settings at 0xFC000 (Felucca's FL_GLOB), the panel calibration at 0xDC000, the Bluetooth stack's
  * syscfg (its address) at 0xDE000 */
@@ -22,16 +24,25 @@ enum { OBJ_PROJ, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
 void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH, TO_NOSYNTH); main loop or the tick.
                                           * Ctl's own notes (to USB or BLE) also play the synth */
 #define PROJ_MAGIC 0x4C544331u           /* "CTL1" */
-#define PROJ_FORMAT 2u                   /* 2: banks, scale, arpeggiator, sequencer (a format 1 gives the defaults) */
+#define PROJ_FORMAT 6u                   /* 6: PETAL 0.4 on CoralFlower's chord model; older give the defaults */
 #define NKNOBS 4
 #define NBANKS 4
 #define NTRACKS 4
-#define NSCALES 9
+#define NSCALES CF_NSCALES                 /* CoralFlower's 27 (0 Major ... 26 Chromatic) */
+#define LIVE_CH 15u                      /* the Live link's controllers: channel 16 */
+#define LIVE_CC0 102u                    /* CC 102..105: the Live bank's four knobs (both ways) */
+#define LIVE_CC_TRACK 106u               /* relative: 65 next track, 63 the one before */
+#define LIVE_CC_SCENE 107u               /* relative: the scene selected */
+#define LIVE_CC_LAUNCH 108u              /* 127: launch the scene selected */
+#define LIVE_CC_PLAY 109u                /* 127: Live's transport, play / stop */
+#define LIVE_CC_REC 110u                 /* 127: Live's Record (arrangement record) on / off */
+uint16_t engine_ext_bpm(void);           /* the tempo of the MIDI clock heard (0: none for 1 s) */
+void pc_transport(int start);            /* MIDI Start / Stop, or PLAY: the chord engine's grid */
 
 enum { CLK_INT_OUT, CLK_INT, CLK_EXT, NCLK };
 enum { SOUND_IN, SOUND_KEYS, SOUND_OFF, NSOUND };   /* the onboard GM synth plays: Ctl's notes and MIDI in / Ctl's / nothing */            /* internal clock sent out / kept in / followed from MIDI in */
 enum { AT_OFF, AT_POLY, AT_CHAN, NAT };   /* aftertouch from the keys: none / per note / the channel's */
-enum { ARP_UP, ARP_DOWN, ARP_UPDOWN, ARP_RANDOM, ARP_PLAYED, NARP };
+enum { ARP_UP, ARP_DOWN, ARP_UPDOWN, ARP_RANDOM, ARP_PLAYED, ARP_STRUM, NARP };   /* STRUM: not clocked (ui.c), arp_on 0 */
 enum { RATE_4, RATE_8, RATE_8T, RATE_16, RATE_16T, RATE_32, NRATE };
 
 typedef struct {
@@ -66,12 +77,35 @@ typedef struct {
     int8_t vel_curve;                    /* -5..+5: the velocity curve, 0 as measured (+ harder to reach 127) */
     int8_t at_sens;                      /* -5..+5: how far a lean goes for full aftertouch, 0 as measured */
     uint8_t ble_off;                     /* Bluetooth switched off (Setup, Bluetooth page); 0, the default: on */
+    /* PETAL 0.4 (flower/petal_flower.c, on CoralFlower's chord model) */
+    cf_chord_cfg_t cf;                   /* CoralFlower's: the algorithm, Quantize, the buttons' forms (key, scale and
+                                          * octave are proj.root, proj.scale, proj.octave, copied in) */
+    uint8_t vs_top[CF_TOP_NBTN], vs_side[CF_SIDE_NBTN];   /* each button's voicing style (PETAL's) */
+    int8_t vo_top[CF_TOP_NBTN], vo_side[CF_SIDE_NBTN];    /* .. and octave, -2..2 */
+    uint8_t lock;                        /* (the Lock algorithm is on: a mirror for the screens) */
+    uint8_t bass_mode;                   /* 0 off, 1 under chords, 2 under single notes too */
+    int8_t bass_oct;                     /* -2..2 (0: C2..B2) */
+    uint8_t bass_ch;                     /* 0..15 */
+    uint8_t chord_prog, bass_prog;       /* a program change sent on the channel: 0 none, 1..128 */
+    uint8_t pf_mode;                     /* the arpeggiator / strum: PA_* (0 off) */
+    uint8_t pf_rate;                     /* its step: index into PA_UNITS (1/1 .. 1/32) */
+    uint8_t pf_oct;                      /* 1..4 octaves */
+    uint8_t pf_gate;                     /* 10..100 % of the step */
+    uint8_t strum_ms;                    /* 5..200 ms between a strum's notes */
+    uint8_t pf_latch;                    /* the pattern goes on with the keys up */
+    /* PETAL 0.3: Ableton Live */
+    uint8_t raw_ch;                      /* the keys pressed, as played (ChoralRoot's RAW stream): 0 off, 1..16 */
+    uint8_t rec_tight;                   /* Record tight: Strum and Slop play the chord at once (clean takes) */
+    uint8_t live_link;                   /* the PETAL Remote Script: key and scale sync, the Live knob bank */
+    uint8_t swing;                       /* the drums' off-beat 16ths: 0 straight, 1..3 (58, 67, 75 %) */
+    uint8_t drum_vel[NTRACKS];           /* each drum track's velocity 1..127 */
     uint8_t rsv[9];                      /* room to grow */
 } project_t;
 
 extern project_t proj;
 
 void project_defaults(void);
+void project_clear_seq(void);             /* PETAL: no steps on any track (every boot) */
 int project_load(void);                  /* 0 = loaded; else defaults are in place */
 int project_save(void);                  /* 0 = saved and verified */
 uint16_t euclid(int steps, int hits, int rot);
@@ -112,6 +146,7 @@ void app_quiet(int32_t *lr, uint32_t n);
 #define APP_OVERLOAD                     /* the synth sheds voices */
 void app_overload(void);
 #define APP_SPLASH                       /* the name on paper, underlined */
+#define APP_SYSEX                        /* the PETAL Remote Script for Ableton Live (chord/petal_chord.c) */
 void app_splash(void);
 #define APP_TOUCH                        /* velocity and aftertouch from the keys (fm1-base's lib/touch.h) */
 #define APP_BTDEV                        /* the Bluetooth page's devices (fm1-base's lib/btdev.h) */

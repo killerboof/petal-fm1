@@ -12,8 +12,8 @@ import { startEmu, check, done } from "../../base/tests/emu_harness.mjs";
 const dir = process.argv[2] || "app/build/emu";
 const read = (f) => existsSync(`${dir}/${f}`) ? readFileSync(`${dir}/${f}`, "utf8") : "";
 const page = read("index.html");
-check(page.includes("<title>CTL-1 in the browser</title>") && page.includes('<section class="help">') && page.includes('id="kvel"'),
-      "fm1-base's page with CTL-1's name, help and keyboard velocity");
+check(page.includes("<title>PETAL in the browser</title>") && page.includes('<section class="help">') && page.includes('id="kvel"'),
+      "fm1-base's page with PETAL's name, help and keyboard velocity");
 check(!page.includes("{{"), "no placeholder left in the page");
 check(read("app_own.js").includes("CTL-1") && read("app.js").includes("app_own.js"), "CTL-1's app.js on the page");
 check(read("app_worklet.js").includes("app_own_worklet.js"), "CTL-1's app_worklet.js in the worklet");
@@ -26,12 +26,13 @@ emu.run(1000);
 const ms = emu.ex.web_now() - t0;
 check(Math.abs(ms - 1000) <= 12, `at 48 kHz the FM-1 ran ${ms} ms in the page's 1000`);
 emu.take("midi");
-emu.send({ type: "app", key: 7, vel: 40, press: 0 });                     // C4, as app.js sends it
+emu.send({ type: "app", key: 7, vel: 40, press: 0 });                     // key 7, as app.js sends it
 const sounding = emu.run(300);
 emu.send({ type: "app", key: 7, vel: 0, press: 0 });
 emu.run(100);
 const out = emu.take("midi").flatMap((m) => m.msgs).map((b) => [...b]);
+// PETAL 0.4: key 7 is C4's white key, alone: C4, on then off
 check(out.some((b) => b[0] === 0x90 && b[1] === 60 && b[2]) && out.some((b) => (b[0] === 0x80 || (b[0] === 0x90 && !b[2])) && b[1] === 60),
       `a key from the page: note on and off to the MIDI out (${out.filter((b) => b[0] !== 0xf8).map((b) => b.map((x) => x.toString(16)).join(" ")).join(", ")})`);
-check(sounding > 0.01, `and the FM-1's own sound plays it (peak ${sounding.toFixed(3)})`);
+check(sounding === 0, `and nothing sounds inside: PETAL is MIDI only (peak ${sounding.toFixed(3)})`);
 done();

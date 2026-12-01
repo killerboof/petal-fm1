@@ -18,7 +18,9 @@ midi TRS 90 41 50
 expect_out BLE 90 41 50
 expect_out USB 90 41 50
 tapkey 12
+# PETAL 0.4: key 12 is F4's white key, alone: one note an octave down (F3), no bass (the bass follows chords)
 expect_out BLE 90 41 64
+expect_no_out BLE 91 29 64
 wait 50
 shot ble.png
 tap HOME

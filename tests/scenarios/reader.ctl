@@ -3,15 +3,15 @@
 wait 200
 listen
 wait 100
-said Play page, bank A: CC 74 cutoff 64, CC 71 resonance 64, CC 1 mod wheel 0, CC 7 volume 100. Channel 1, tempo 120, stopped. Lowest key F3. Program 1, Acoustic Grand
+said Play page, bank A: CC 74 cutoff 90, CC 71 resonance 18, CC 1 mod wheel 0, CC 7 volume 100. Channel 1, tempo 96, stopped. Key C Major
 # a knob: its controller's name and its value, once it settles
 spin K1 3
 wait 300
-said CC 74 cutoff 67
+said CC 74 cutoff 93
 # SELECT: the next bank, said as the page (not also as the top bar's KNOB BANK message)
 spin SELECT 1
 wait 300
-said Play page, bank B: CC 73 attack 64, CC 72 release 64, CC 75 decay 64, CC 76 vibrato rate 64
+said Play page, bank B: CC 73 attack 12, CC 72 release 40, CC 75 decay 48, CC 76 vibrato rate 0
 unsaid KNOB BANK
 spin SELECT -1
 wait 300
@@ -26,48 +26,72 @@ spin K1 -1
 release FX
 wait 300
 said Play page, bank A
-# a key: its note is not said (the notes played are never read out)
-tapkey 0
+# a key: its chord is not said (the notes played are never read out)
+tapkey 7
 wait 200
-unsaid F3
+unsaid C4
 tap SEL
 wait 300
-said Keys page: Root C, Scale chromatic, Velocity 100, Humanize 0
-# D dorian: a black key's chord is not said either
+said Keys page: Root C, Scale Major, Algorithm Top Lock, Quantize Basic
+# SELECT: the Keys page's three pages
+spin SELECT 1
+wait 300
+said KEYS CHORD EDITOR
+# the chord editor: SELECT picks the button to edit (its form said)
+spin SELECT 1
+wait 300
+said EDIT B2 M7  inv 0  Close
+# SEL: the next page, round
+tap SEL
+wait 300
+said KEYS VOICE AND BASS
+tap SEL
+wait 300
+said KEYS KEY
+# LFO tap: LOCK
+tap LFO
+wait 300
+said LOCK OFF
+tap LFO
+wait 300
+said LOCK ON
+# D dorian: a chord key or a root is never read out
 spin K1 2
 wait 300
 said Root D
-spin K2 3
+spin K2 2
 wait 300
-said Scale dorian
-tapkey 1
-wait 200
-unsaid D minor
-tapkey 3
-wait 200
-unsaid E minor
+said Scale Major Pentatonic
 tapkey 5
 wait 200
-unsaid F major
+unsaid major
+tapkey 7
+wait 200
+unsaid C4
+tapkey 3
+wait 200
+unsaid minor
 # a knob at its end: said again (an answer to every turn)
-spin K2 20
+spin K2 30
 wait 300
-said Scale blues
+said Scale Chromatic
 spin K2 1
 wait 300
-said Scale blues
-spin K2 -8
+said Scale Chromatic
+spin K2 -26
 wait 300
-said Scale chromatic
+said Scale Major
 # ALGORITHM, PRESETS
 turn ALGO 1
 wait 300
 said Channel 2
-turn PRESET 52 20
+turn PRESET 6 60
 wait 300
-said Program 53, Choir Aahs
+said Program 6, E.Piano 2
 turn ALGO -1
-turn PRESET -52 20
+tap EDIT
+spin K1 -6
+tap SEL
 wait 300
 # the transport, the buttons' messages
 tap PLAY
@@ -77,9 +101,9 @@ tap PLAY
 wait 50
 said Stop
 tap OCT+
-said LOWEST KEY F4
+said OCTAVE +1
 tap OCT-
-said LOWEST KEY F3
+said OCTAVE 0
 press ENV
 release ENV
 press ENV
@@ -98,7 +122,7 @@ said SAVED
 # the Sequencer: steps, a step past the end, mutes, a track
 tap SEQ
 wait 300
-said Sequencer page, track 1: Steps 16, Hits 4, Rotate 0, Note kick
+said Sequencer page, track 1: Steps 16, Hits 0, Rotate 0, Note kick
 tapkey 2
 wait 50
 said Step 2 on
@@ -108,7 +132,7 @@ said Step 2 off
 key 8 down
 key 8 up
 wait 300
-said Sequencer page, track 4: Steps 12, Hits 3, Rotate 2, Note clap
+said Sequencer page, track 4: Steps 12, Hits 0, Rotate 2, Note low tom
 tapkey 24
 wait 50
 said Step 15 not set: track 4 has 12 steps
@@ -119,11 +143,11 @@ tapkey 10
 wait 50
 said Track 1 unmuted
 where
-said Steps on: 3, 7, 11
+said Steps on: none
 # Setup, and its Touch page: the velocity and aftertouch settings, a key's velocity (never the pressure)
 tap GLO
 wait 300
-said Setup page: Tempo 120, Clock internal and sent out, Seq ch 10, Glow Low
+said Setup page: Tempo 96, Clock internal and sent out, Master CC 7 volume, Glow Low
 turn SELECT 1
 wait 300
 said Touch page: Velocity from the keys, Curve 0, Aftertouch per note, AT sens 0
