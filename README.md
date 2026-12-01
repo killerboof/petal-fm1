@@ -30,12 +30,12 @@ PETAL turns a pocket keyboard into a Live controller. Start, stop and record fro
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Download **PETAL-0.4.4.zip** from [Releases](../../releases/latest), unzip it, and double-click **Install PETAL.command** (the first time, macOS may ask: right-click it, Open, Open). Chrome opens the installer: plug the FM-1 in by USB, press **Install**, allow MIDI.
+**1. Install the firmware.** Download **PETAL-0.4.5.zip** from [Releases](../../releases/latest), unzip it, and double-click **Install PETAL.command** (the first time, macOS may ask: right-click it, Open, Open). Chrome opens the installer: plug the FM-1 in by USB, press **Install**, allow MIDI.
 
 **2. Add the Remote Script.** Quit Live, then in Terminal:
 
 ```sh
-cp -R ~/Downloads/PETAL-0.4.4/"Ableton Live Remote Script"/PETAL ~/Music/Ableton/"User Library"/"Remote Scripts"/
+cp -R ~/Downloads/PETAL-0.4.5/"Ableton Live Remote Script"/PETAL ~/Music/Ableton/"User Library"/"Remote Scripts"/
 ```
 
 **3. Turn on the link.** Open Live and set it up as below. On the FM-1 press **EDIT**, turn **SELECT** to the *Ableton Live* page, and set **KNOB 3** to **On+PLAY**. The **LIVE** tag on the FM-1 turns green when Live answers.

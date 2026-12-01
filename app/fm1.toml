@@ -14,10 +14,10 @@ mmio_skip = ["dsp/eas/", "flower/"]   # Sonivox (not built) and the chord engine
 # PETAL: MIDI only. ChoralRoot's chord engine (GPL-3.0-only) and the silent stand-in for the GM synth, at -O2
 o2 = ["petal/petal_core.c", "flower/cf_theory.c", "flower/cf_chord.c", "dsp/gm_none.c"]
 # the site
-tagline = "Chords for the FM-1"
-repo = "https://github.com/charlesvestal/fm1-ctl"
-licence = "MPL-2.0"
-credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments); the sounds are Sonivox EAS."
+tagline = "FM-1 Live Controller: the Ableton Live controller for the FM-1"
+repo = "https://github.com/killerboof/petal-fm1"
+licence = "GPL-3.0"
+credits = "PETAL is built on CoralFlower by FicusFicusov and CTL-1 by Charles Vestal, on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
 author = "Christian (PETAL), on CTL-1 by Charles Vestal"

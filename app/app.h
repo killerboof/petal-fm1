@@ -10,7 +10,7 @@
 #include "flower/cf_chord.h"             /* CoralFlower's chord model (GPL-3.0-only): the chords, scales, forms */
 
 #define APP_NAME "PETAL"
-#define APP_TAGLINE "Chords for the FM-1, on CTL-1"
+#define APP_TAGLINE "FM-1 Live Controller"
 #define APP_BLOCK 256u                   /* the audio block (silent: PETAL is MIDI only) */
 
 /* the store: the settings at 0xFC000 (Felucca's FL_GLOB), the panel calibration at 0xDC000, the Bluetooth stack's
