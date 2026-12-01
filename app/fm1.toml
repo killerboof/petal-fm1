@@ -1,6 +1,6 @@
 # CTL-1's build settings (fm1-base's tools/build.py: ./build.sh)
 name = "CTL"                   # the build's files: ctl.fwsc, ctl-usb.fwsc (--no-ble), ctl-X.Y.fwsc
-id_prefix = "FM-1_472"         # package identity, its own (the hub: CTL-1 is FM-1_60[01]0...): dev FM-1_47200, releases FM-1_472XXYYZZ
+id_prefix = "FM-1_27"          # package identity, its own (free on The Firmware Hub; 3 to 8 digits): dev FM-1_2700, releases FM-1_27XXYYZZ
 usb_manufacturer = "PETAL"
 usb_product = "PETAL FM-1"
 ble = true                     # Bluetooth MIDI; --no-ble leaves it out
