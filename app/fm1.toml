@@ -20,9 +20,9 @@ licence = "GPL-3.0"
 credits = "PETAL is built on CoralFlower by FicusFicusov and CTL-1 by Charles Vestal, on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
-author = "Christian (PETAL), on CTL-1 by Charles Vestal"
-description = "PETAL turns the M-VAVE FM-1 into a chord controller, built on CTL-1. The black keys pick a chord type and the white keys play it on each degree of 27 scales, with a bass note on its own channel. Three layouts: TOP, SIDE and CTL. CTL-1's clock, arpeggiator, Euclidean drums, knob banks and General MIDI sounds stay, over USB and Bluetooth."
-tags = ["controller", "midi", "chords", "sequencer", "general-midi"]
-install = "https://charlesvestal.github.io/fm1-ctl/install/"
-site = "https://charlesvestal.github.io/fm1-ctl/"
-screenshot = "docs/img/screen-cc.png"
+author = "Christian Lunn (PETAL), on CTL-1 by Charles Vestal"
+description = "PETAL turns the M-VAVE FM-1 into an Ableton Live controller: PLAY and REC run Live's transport, the knobs follow the selected device, tracks and scenes step and launch, key and tempo stay in sync (with the PETAL Remote Script). It plays chords from eleven buttons you shape (CoralFlower's model), a bass line and Euclidean drums, each on its own MIDI channel, over USB and Bluetooth. MIDI only: no sounds of its own."
+tags = ["controller", "midi", "chords", "sequencer"]
+install = "https://github.com/killerboof/petal-fm1/releases/latest"
+site = "https://github.com/killerboof/petal-fm1"
+screenshot = "docs/card.png"
