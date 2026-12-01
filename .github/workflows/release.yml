@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
-# CTL-1's release: built from source on GitHub by the shared FM-1 builder, both its packages (with Bluetooth and
-# without) signed with build provenance (BUILDING.md, Publishing a release). From fm1-base's template, as LOOM-8's; after X0X's
+# PETAL's release (from CTL-1's): built from source on GitHub by the shared FM-1 builder, both its packages (with
+# Bluetooth and without) signed with build provenance. A release made on github.com gets the signed packages
+# attached; a tag pushed without one gets a draft, published once verified. From fm1-base's template, as LOOM-8's; after X0X's
 # (charlesvestal/fm1-x0x#25, by Kerem Kilic) and Melodee's (keremimo/melodee 4f5fb6d).
 name: Build and attest firmware
 
@@ -13,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ctl-release-${{ github.ref }}
+  group: petal-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: CTL-1
+          TITLE: PETAL
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then exit 0; fi
@@ -35,8 +36,8 @@ jobs:
           [[ "$version" =~ ^[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?(-[A-Za-z0-9]+)?$ ]]
           flags=(--prerelease=false)
           if [[ "$version" == *-* ]]; then flags=(--prerelease --latest=false); fi
-          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft); then
-            [[ "$draft" == true ]] || { echo 'Refusing to rebuild a public release'; exit 1; }
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo 'The release exists (made on github.com): the signed packages go onto it'
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
               --title "$TITLE $version" --generate-notes "${flags[@]}"
@@ -63,38 +64,27 @@ jobs:
         sudo apt-get install -y -qq libfribidi0
         python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
         test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
-        # Emscripten for the .rfm1 (host apps: RemoteFM1), a fixed version from emsdk at a fixed commit
-        git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-        git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8   # emsdk 6.0.10
-        "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10
-        "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
-        set +u; source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; set -u
-        emcc --version
         mkdir -p build/release-assets
         if [[ "$GITHUB_REF" == refs/tags/* ]]; then
           version=${GITHUB_REF_NAME#v}
           # two packages: without Bluetooth (ctl-usb-X.Y.fwsc) first, then with it (ctl-X.Y.fwsc); both builds
           # write the app to app/build/ctl.bin, so each is copied before the next
+          # PETAL's packages: petal-usb-X.Y.Z.fwsc (no Bluetooth) and petal-X.Y.Z.fwsc (with it)
           ./build.sh --no-ble --release "$version"
-          cp "app/build/$pkg-usb-$version.fwsc" build/release-assets/
-          cp "app/build/$pkg.bin" "build/release-assets/$pkg-usb-$version-app.bin"
+          cp "app/build/$pkg-usb-$version.fwsc" "build/release-assets/petal-usb-$version.fwsc"
+          cp "app/build/$pkg.bin" "build/release-assets/petal-usb-$version-app.bin"
           ./build.sh --release "$version"
-          cp "app/build/$pkg-$version.fwsc" build/release-assets/
-          cp "app/build/$pkg.bin" "build/release-assets/$pkg-$version-app.bin"
+          cp "app/build/$pkg-$version.fwsc" "build/release-assets/petal-$version.fwsc"
+          cp "app/build/$pkg.bin" "build/release-assets/petal-$version-app.bin"
           # (the tests check the update path against app/build/$pkg.fwsc: there, the release package itself)
           cp "app/build/$pkg-$version.fwsc" "app/build/$pkg.fwsc"
-          # the app for host apps (base/README.md, .rfm1)
-          ./build.sh --rfm1 --release "$version"
-          cp "app/build/$pkg-$version.rfm1" build/release-assets/
         else
           ./build.sh --no-ble
-          cp "app/build/$pkg-usb.fwsc" build/release-assets/
-          cp "app/build/$pkg.bin" "build/release-assets/$pkg-usb-app.bin"
+          cp "app/build/$pkg-usb.fwsc" build/release-assets/petal-usb.fwsc
+          cp "app/build/$pkg.bin" build/release-assets/petal-usb-app.bin
           ./build.sh
-          cp "app/build/$pkg.fwsc" build/release-assets/
-          cp "app/build/$pkg.bin" "build/release-assets/$pkg-app.bin"
-          ./build.sh --rfm1
-          cp app/build/rfm1/"$pkg"-dev+*.rfm1 "build/release-assets/$pkg.rfm1"
+          cp "app/build/$pkg.fwsc" build/release-assets/petal.fwsc
+          cp "app/build/$pkg.bin" build/release-assets/petal-app.bin
         fi
         # the firmware described for hubs (base/docs/FIRMWARE-JSON.md), from the build with Bluetooth
         cp app/build/firmware.json build/release-assets/
@@ -123,7 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check SHA256SUMS
-          for package in build/release-assets/*.fwsc build/release-assets/*-app.bin build/release-assets/*.rfm1 \
+          for package in build/release-assets/*.fwsc build/release-assets/*-app.bin \
               build/release-assets/firmware.json; do
             gh attestation verify "$package" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow zvenson/fm1-build/.github/workflows/build.yml \
