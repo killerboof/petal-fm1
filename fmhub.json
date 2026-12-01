@@ -5,5 +5,6 @@
     "other"
   ],
   "image": "docs/card.png",
-  "color": "#FF8AB0"
+  "color": "#FF8AB0",
+  "verify": "hub-b28f858c"
 }
