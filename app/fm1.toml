@@ -5,14 +5,16 @@ usb_manufacturer = "PETAL"
 usb_product = "PETAL FM-1"
 ble = true                     # Bluetooth MIDI; --no-ble leaves it out
 ble_central = true             # and CTL-1 connects to Bluetooth MIDI devices (Setup, Bluetooth page)
+usb_audio_in = false           # PETAL is MIDI only: no USB audio device (nothing to record or play)
+usb_audio_out = false
 words = "words.tsv"
 emu = ["midi"]                 # the emulator's MIDI ports (fm1-base's part, Web MIDI both ways), beside resample
 font_full = ["L", "M"]         # PETAL: the chord names need lower case ("Dm", "sus", "dim") in the big sizes
-include = ["dsp", "flower"]
-device_include = ["dsp/eas/fm1inc"]   # <string.h>: the toolchain has no C library headers
-mmio_skip = ["dsp/eas/", "flower/"]   # Sonivox (not built) and the chord engine: note and table constants, not addresses
-# PETAL: MIDI only. ChoralRoot's chord engine (GPL-3.0-only) and the silent stand-in for the GM synth, at -O2
-o2 = ["petal/petal_core.c", "flower/cf_theory.c", "flower/cf_chord.c", "dsp/gm_none.c"]
+include = ["flower"]
+device_include = ["inc"]       # <string.h>: the toolchain has no C library headers
+mmio_skip = ["flower/"]        # the chord engine: note and table constants, not addresses
+# PETAL: MIDI only, no synth. CoralFlower's chord model (GPL-3.0-only), at -O2
+o2 = ["petal/petal_core.c", "flower/cf_theory.c", "flower/cf_chord.c"]
 # the site
 tagline = "FM-1 Live Controller: the Ableton Live controller for the FM-1"
 repo = "https://github.com/killerboof/petal-fm1"

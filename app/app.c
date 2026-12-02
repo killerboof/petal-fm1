@@ -2,13 +2,12 @@
  * Copyright (C) 2026 Charles Vestal */
 /* CTL-1 on fm1-base: the app's unity build (compiled into fm1-base's, after the platform and its lib/touch.c) and
  * the glue between fm1-base's contract (app.h) and Ctl's parts: the settings (project.c), the engine (engine.c), the
- * UI (ui.c, with PETAL's chord engine) and the silent stand-in for the GM synth (dsp/gm_none.c: MIDI only). */
+ * UI (ui.c, with PETAL's chord engine). PETAL is MIDI only: no synth. */
 #include "project.c"
 #include "engine.c"
 #include "ui.c"
 
-/* MIDI out: to the ports, and to the onboard synth (channel messages only: its queue is single-writer, and this
- * runs under the lock or in the tick; with Sound off no notes, but programs and controllers still set) */
+/* MIDI out: to the ports. PETAL is MIDI only: no onboard synth, no programs */
 static volatile uint8_t in_tick;
 void ctl_send(uint32_t pkt, uint32_t to)
 {
@@ -17,33 +16,23 @@ void ctl_send(uint32_t pkt, uint32_t to)
         f = plat_lock();
     if (to & (TO_USB | TO_BLE))
         plat_midi_send(pkt, to & (TO_USB | TO_BLE));
-    if ((to & TO_SYNTH) || ((to & (TO_USB | TO_BLE)) && !(to & TO_NOSYNTH))) {
-        uint32_t st = (pkt >> 8) & 0xFFu;
-        if (st >= 0x80u && st < 0xF0u && (proj.sound != SOUND_OFF || st >= 0xB0u))
-            gm_midi(st, (pkt >> 16) & 0x7Fu, (pkt >> 24) & 0x7Fu);
-    }
     if (!in_tick)
         plat_unlock(f);
 }
 
 /* ---- the contract */
-static uint8_t synth_ok;
 void app_init(void)
 {
     project_load();                      /* defaults when nothing (or another format) is saved */
-    if (!synth_ok)
-        synth_ok = gm_init() == 0;       /* the onboard GM synth, once */
 }
-void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12)
+void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12)   /* the audio interrupt: silence (MIDI only) */
 {
-    if (proj.sound == SOUND_OFF)
-        gm_skip(lr, n);
-    else
-        gm_render(lr, n, gain_q12);
+    uint32_t i;
+    (void)gain_q12;
+    for (i = 0; i < 2u * n; i++)
+        lr[i] = 0;
 }
-void app_quiet(int32_t *lr, uint32_t n) { gm_skip(lr, n); }
-void app_overload(void) { gm_overload(); }
-void app_panic(void) { gm_panic(); }
+void app_panic(void) {}
 void app_tick(void)
 {
     in_tick = 1;

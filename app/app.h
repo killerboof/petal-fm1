@@ -5,7 +5,7 @@
 #pragma once
 #include <stdint.h>
 #include "plat.h"
-#include "gm.h"
+#include <string.h>                      /* memset, memcpy (inc/string.h on the device: no C library) */
 #include "petal/petal_core.h"           /* PETAL's tables (the knob banks' controllers, note names) */
 #include "flower/cf_chord.h"             /* CoralFlower's chord model (GPL-3.0-only): the chords, scales, forms */
 
@@ -19,12 +19,10 @@ enum { OBJ_PROJ, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
 
 /* MIDI routing beside plat.h's ports: Ctl sends through ctl_send (app.c), which also plays the onboard synth */
-#define TO_SYNTH (1u << 4)               /* the onboard GM synth (when Sound is on) */
-#define TO_NOSYNTH (1u << 5)             /* MIDI thru: not to the synth (it gets MIDI in by TO_SYNTH, if asked) */
 void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH, TO_NOSYNTH); main loop or the tick.
                                           * Ctl's own notes (to USB or BLE) also play the synth */
 #define PROJ_MAGIC 0x4C544331u           /* "CTL1" */
-#define PROJ_FORMAT 6u                   /* 6: PETAL 0.4 on CoralFlower's chord model; older give the defaults */
+#define PROJ_FORMAT 7u                   /* 7: PETAL 0.4.8 (no programs, no synth); older give the defaults */
 #define NKNOBS 4
 #define NBANKS 4
 #define NTRACKS 4
@@ -39,8 +37,7 @@ void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH
 uint16_t engine_ext_bpm(void);           /* the tempo of the MIDI clock heard (0: none for 1 s) */
 void pc_transport(int start);            /* MIDI Start / Stop, or PLAY: the chord engine's grid */
 
-enum { CLK_INT_OUT, CLK_INT, CLK_EXT, NCLK };
-enum { SOUND_IN, SOUND_KEYS, SOUND_OFF, NSOUND };   /* the onboard GM synth plays: Ctl's notes and MIDI in / Ctl's / nothing */            /* internal clock sent out / kept in / followed from MIDI in */
+enum { CLK_INT_OUT, CLK_INT, CLK_EXT, NCLK };   /* internal clock sent out / kept in / followed from MIDI in */
 enum { AT_OFF, AT_POLY, AT_CHAN, NAT };   /* aftertouch from the keys: none / per note / the channel's */
 enum { ARP_UP, ARP_DOWN, ARP_UPDOWN, ARP_RANDOM, ARP_PLAYED, ARP_STRUM, NARP };   /* STRUM: not clocked (ui.c), arp_on 0 */
 enum { RATE_4, RATE_8, RATE_8T, RATE_16, RATE_16T, RATE_32, NRATE };
@@ -56,7 +53,6 @@ typedef struct {
     uint8_t chan;                        /* MIDI channel 0..15 (shown 1..16) */
     uint8_t vel;                         /* note-on velocity 1..127 */
     int8_t octave;                       /* -3..+3 */
-    uint8_t program;                     /* the last program change sent, 0..127 */
     uint8_t bank;                        /* the knob bank playing, 0..3 (A..D) */
     uint8_t root, scale;                 /* scale 0 = chromatic (the keys as a keyboard) */
     uint8_t human;                       /* velocity spread 0..40 for the arpeggiator and sequencer */
@@ -66,12 +62,9 @@ typedef struct {
     uint8_t clock;                       /* CLK_* */
     uint8_t arp_on, arp_mode, arp_rate, arp_oct, arp_latch;
     uint8_t seq_ch;                      /* the sequencer's channel 0..15 (drums: 10) */
-    uint8_t master_cc;                   /* the MASTER pot: 0 = the synth's volume, else its controller number */
+    uint8_t master_cc;                   /* the MASTER pot: its controller number, 1..119 (7: volume) */
     uint8_t glow;                        /* unlit buttons: 0 off, 1 low, 2 high */
     track_t trk[NTRACKS];
-    uint8_t sound;                       /* SOUND_IN on (0, the default) or SOUND_OFF; SOUND_KEYS from older
-                                          * projects is read as on with in_mute */
-    uint8_t in_mute;                     /* 1: MIDI in does not play the synth */
     uint8_t touch;                       /* velocity from the keys: 0 off (every note proj.vel), 1 on */
     uint8_t at_mode;                     /* AT_*: the keys' aftertouch */
     int8_t vel_curve;                    /* -5..+5: the velocity curve, 0 as measured (+ harder to reach 127) */
@@ -86,7 +79,6 @@ typedef struct {
     uint8_t bass_mode;                   /* 0 off, 1 under chords, 2 under single notes too */
     int8_t bass_oct;                     /* -2..2 (0: C2..B2) */
     uint8_t bass_ch;                     /* 0..15 */
-    uint8_t chord_prog, bass_prog;       /* a program change sent on the channel: 0 none, 1..128 */
     uint8_t pf_mode;                     /* the arpeggiator / strum: PA_* (0 off) */
     uint8_t pf_rate;                     /* its step: index into PA_UNITS (1/1 .. 1/32) */
     uint8_t pf_oct;                      /* 1..4 octaves */
@@ -137,14 +129,9 @@ void app_ui_init(void);
 void app_frame(void);
 void app_input_only(void);
 void app_say(const char *a, const char *b);
-#define APP_GAIN(m) (proj.master_cc ? 4096u : (m) * (m) >> 12)   /* MASTER sends a controller: full; else the volume */
 #define APP_BLE_AT_BOOT (!proj.ble_off)  /* Bluetooth at power-on: as the player left it */
 #define APP_TICK                         /* the clock, arpeggiator and sequencer (engine_tick) */
 void app_tick(void);
-#define APP_QUIET                        /* the radio's first second: the synth keeps time, silent (gm_skip) */
-void app_quiet(int32_t *lr, uint32_t n);
-#define APP_OVERLOAD                     /* the synth sheds voices */
-void app_overload(void);
 #define APP_SPLASH                       /* the name on paper, underlined */
 #define APP_SYSEX                        /* the PETAL Remote Script for Ableton Live (chord/petal_chord.c) */
 void app_splash(void);

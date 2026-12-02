@@ -25,8 +25,6 @@ run() {
         FAIL=1
     fi
 }
-run gm sh -c "$CC -O2 -std=gnu99 -w -DPLAT_HOST -Iapp -Iapp/dsp -Iapp/dsp/eas -Ibase/include -o $OUT/gm_test tests/host/gm_test.c \
-    \$(ls app/dsp/eas/*.c | grep -v 'wt_22khz\\|wt_200k_samples') -lm && $OUT/gm_test"
 if [ -f $B/ctl.fwsc ]; then
     run ota-entry sh -c "$CC -w -o $OUT/ota_test base/tests/ota_test.c && $OUT/ota_test $B/ctl.fwsc"
     run update-loader sh -c "head -c 100000 $B/ctl.bin > $OUT/old_app.bin && \
@@ -56,6 +54,8 @@ for s in tests/scenarios/usb/*.ctl; do       # the build without Bluetooth: its 
     run "scenario-$n" $B/host/ctl-usb_host "$s" "$B/scenarios/$n"
 done
 # PETAL: no stuck, doubled or stray note in any chord setting (random gestures; the engine empty after each block)
+# PETAL is MIDI only: no scenario's MIDI out has a program change (status C0..CF)
+run no-program-changes sh -c "! grep -h -E 'ms: C[0-9A-F] ' $B/scenarios/*/midi_out.txt $B/scenarios/*/*/midi_out.txt 2>/dev/null | grep -q ."
 run petal-stress sh -c "mkdir -p $B/scenarios/stress && $PY tests/stress/gen_stress.py 1 150 > $OUT/stress.ctl && $B/host/ctl_host $OUT/stress.ctl \
     $B/scenarios/stress && $PY tests/stress/check_midi.py $B/scenarios/stress/midi_out.txt"
 run petal-swing sh -c "mkdir -p $B/scenarios/swing && $B/host/ctl_host tests/stress/swing.ctl $B/scenarios/swing && \

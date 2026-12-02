@@ -51,7 +51,7 @@ cp -R ~/Downloads/PETAL-0.4.5/"Ableton Live Remote Script"/PETAL ~/Music/Ableton
 |---|---|---|
 | PLAY | Play / stop | Live link On+PLAY, any page |
 | REC | Arm the selected track (if none is armed) and record; again: stop recording | Live link On+PLAY. Hold: all notes off |
-| PRESETS | Select track | On the LIVE knob bank |
+| PRESETS | Select track | Any page |
 | ALGORITHM | Select scene | On the LIVE knob bank |
 | SAVE | Launch the selected scene | On the LIVE knob bank |
 | KNOB 1-4 | The selected device's first four parameters | On the LIVE knob bank |

@@ -1,4 +1,4 @@
-# PETAL's controller basics on ChoralRoot's engine: octave, chord channel, program changes, knob banks, sustain,
+# PETAL's controller basics: octave, chord channel, knob banks, sustain,
 # panic, MASTER (CC 7), the LFO mod wheel. Top Lock: key 7 = C4's white key (C3), b8 = the M button (latches)
 fixed
 wait 300
@@ -32,11 +32,10 @@ expect_out USB 91 24 64
 key 7 up
 wait 20
 out
-# PRESETS: the next program change, on the chord channel
+# PRESETS: Ableton Live's next track (the Remote Script), never a program change
 spin PRESET 1
-expect_out USB C2 00 00
-spin PRESET 1
-expect_out USB C2 01 00
+expect_out USB BF 6A 41
+expect_no_out USB C2 00 00
 out
 # bank A knob 1: cutoff (CC 74) from 90
 spin K1 -10
@@ -76,11 +75,6 @@ tap HOME
 wait 100
 shot play.png
 leds
-# MIDI only: nothing sounds inside, whatever is played
-key 12 down
-wait 300
-expect voices 0
-key 12 up
 # LFO held: the mod wheel rises over a sixteenth and falls after release
 out
 press LFO

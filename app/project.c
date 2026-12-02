@@ -55,8 +55,6 @@ void project_defaults(void)
     proj.strum_ms = 30;
     proj.bass_mode = 1;                          /* the bass under chords */
     proj.bass_ch = 1;                            /* chord 1, bass 2, drums 10 */
-    proj.chord_prog = 0;                         /* no program change: the receiving synth keeps its sound */
-    proj.sound = SOUND_OFF;                      /* MIDI only: no internal synth */
     proj.raw_ch = 0;                             /* the keys-pressed channel: off */
     proj.live_link = 0;
     proj.swing = 0;
@@ -93,18 +91,17 @@ static int project_valid(void)
     if (proj.magic != PROJ_MAGIC || proj.format != PROJ_FORMAT)
         return 0;
     if (proj.chan > 15u || proj.vel < 1u || proj.vel > 127u || proj.octave < -2 || proj.octave > 2 ||
-        proj.program > 127u || proj.bank >= NBANKS || proj.root > 11u || proj.scale >= NSCALES ||
+        proj.bank >= NBANKS || proj.root > 11u || proj.scale >= NSCALES ||
         proj.human > 40u || proj.tempo < 40u || proj.tempo > 240u || proj.clock >= NCLK || proj.arp_on > 1u ||
         proj.arp_mode >= NARP || proj.arp_rate >= NRATE || proj.arp_oct < 1u || proj.arp_oct > 3u ||
-        proj.arp_latch > 1u || proj.seq_ch > 15u || proj.master_cc > 119u || proj.glow > 2u ||
-        proj.sound >= NSOUND || proj.in_mute > 1u || proj.touch > 1u || proj.at_mode >= NAT ||
+        proj.arp_latch > 1u || proj.seq_ch > 15u || proj.master_cc < 1u || proj.master_cc > 119u || proj.glow > 2u ||
+        proj.touch > 1u || proj.at_mode >= NAT ||
         proj.vel_curve < -5 || proj.vel_curve > 5 || proj.at_sens < -5 || proj.at_sens > 5 ||
         proj.cf.algo >= CF_NALGS || proj.cf.quantize > CF_Q_FULL || proj.lock > 1u || proj.bass_mode > 2u ||
         proj.bass_oct < -2 || proj.bass_oct > 2 || proj.bass_ch > 15u || proj.pf_mode >= 10u || proj.pf_rate >= 9u ||
         proj.pf_oct < 1u || proj.pf_oct > 4u || proj.pf_gate < 10u || proj.pf_gate > 100u || proj.strum_ms < 5u ||
         proj.strum_ms > 200u || proj.pf_latch > 1u ||
-        proj.raw_ch > 16u || proj.rec_tight > 1u || proj.live_link > 2u || proj.swing > 3u ||
-        proj.chord_prog > 128u || proj.bass_prog > 128u)
+        proj.raw_ch > 16u || proj.rec_tight > 1u || proj.live_link > 2u || proj.swing > 3u)
         return 0;
     for (b = 0; b < NBANKS; b++)
         for (k = 0; k < NKNOBS; k++)
@@ -137,10 +134,6 @@ int project_load(void)
     n = plat_store_load(OBJ_PROJ, &proj, sizeof proj);
     if (n >= 8 && project_valid()) {
         project_clear_seq();
-        if (proj.sound == SOUND_KEYS) {          /* an older project's "Keys": on, MIDI in not played */
-            proj.sound = SOUND_IN;
-            proj.in_mute = 1;
-        }
         return 0;
     }
     project_defaults();

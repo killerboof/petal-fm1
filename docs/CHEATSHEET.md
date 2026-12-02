@@ -2,7 +2,7 @@
 
 # PETAL cheat sheet
 
-**The Ableton Live controller for your FM-1.** Chords on channel 1, bass on 2, drums on 10. Everything here is on the FM-1 itself; the Live parts need the [PETAL Remote Script](../README.md#set-up-ableton-live) and **Live link** on.
+**The Ableton Live controller for your FM-1.** MIDI only: chords on channel 1, bass on 2, drums on 10. Everything here is on the FM-1 itself; the Live parts need the [PETAL Remote Script](../README.md#set-up-ableton-live) and **Live link** on.
 
 <img src="images/control-map.png" alt="Control map: which FM-1 control does what in Ableton Live" width="100%">
 
@@ -20,6 +20,7 @@
 | ENV hold · ENV ×2 | sustain · sustain locked |
 | REC | all notes off (Live link On+PLAY: tap = Live's Record, hold = all notes off) |
 | PLAY | PETAL's drums (Live link On+PLAY: Live's play / stop) |
+| PRESETS | Ableton Live's tracks, next / before, on any page (the Remote Script) |
 
 ## Pages
 
@@ -31,7 +32,7 @@
 | SEL again | Voice & bass | Bass | Bass octave | Voicing | Button octave | next page |
 | **ARP** | Perform | Mode | Rate (strum: speed) | Octaves | Gate | latch |
 | **SEQ** | Drums | Steps | Hits | Rotate | Note | track |
-| **EDIT** | MIDI 1 | Chord program | Bass program | Bass channel | Drum channel | next page |
+| **EDIT** | MIDI 1 | Chord channel | Bass channel | Drum channel | | next page |
 | | MIDI 2 · Ableton Live | Keys channel | Record tight | **Live link** | Swing | next page |
 | | MIDI 3 · Drums | Kick velocity | Snare velocity | Hat velocity | Tom velocity | next page |
 | **GLO** | Setup | Tempo | Clock | MASTER | Glow | next page |
@@ -45,7 +46,6 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 | Control | In Ableton Live |
 |---|---|
 | KNOB 1 to 4 | the selected device's first four parameters (names and values on screen) |
-| PRESETS | select track |
 | ALGORITHM | select scene |
 | SAVE | launch the selected scene |
 

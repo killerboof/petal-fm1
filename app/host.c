@@ -31,11 +31,7 @@ static int out_count(int what)           /* since the script's last "out": 0 clo
 int app_expect(const char *what, int *got)
 {
     int g, k;
-    if (!strcmp(what, "voices"))         /* the onboard synth's voices sounding */
-        g = gm_voices;
-    else if (!strcmp(what, "sound"))
-        g = proj.sound;
-    else if (!strcmp(what, "view"))
+    if (!strcmp(what, "view"))
         g = ui.view;
     else if (!strcmp(what, "setup_pg"))  /* Setup's pages: 1 = Touch */
         g = ui.setup_pg;
@@ -57,10 +53,6 @@ int app_expect(const char *what, int *got)
         g = proj.vel;
     else if (!strcmp(what, "octave"))
         g = proj.octave;
-    else if (!strcmp(what, "program"))
-        g = proj.program;
-    else if (!strcmp(what, "synth_program"))   /* what the onboard synth plays on the channel */
-        g = gm_program[proj.chan];
     else if (!strcmp(what, "dirty"))
         g = ui.dirty;
     else if (!strcmp(what, "sustain"))
@@ -187,24 +179,15 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     return 0;
 }
 
-/* a restart: the settings from the simulated flash again, the synth as at power-on (program 0 everywhere) */
+/* a restart: the settings from the simulated flash again */
 void app_host_reboot(void)
 {
-    int32_t silence[512];
-    uint32_t ch;
     memset(&proj, 0, sizeof proj);
-    for (ch = 0; ch < 16; ch++) {
-        gm_midi(0xC0u | ch, 0, 0);
-        gm_midi(0xB0u | ch, 121, 0);
-    }
-    gm_panic();
-    gm_render(silence, 256, 0);
 }
 
 void app_speak_dump(void) { speak_dump(); }
 
 #ifdef PLAT_WEB
 #undef __attribute__
-__attribute__((used, visibility("default"))) uint32_t web_voices(void) { return gm_voices; }   /* for the tests */
 #define __attribute__(x)
 #endif

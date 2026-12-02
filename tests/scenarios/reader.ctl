@@ -85,12 +85,17 @@ said Scale Major
 turn ALGO 1
 wait 300
 said Channel 2
-turn PRESET 6 60
-wait 300
-said Program 6, E.Piano 2
 turn ALGO -1
+# PRESETS: Live's tracks; with the Live link on, the track Live selects is said by name
 tap EDIT
-spin K1 -6
+spin SELECT 1
+spin K3 1
+wait 400
+sysex F0 7D 50 54 03 04 42 61 73 73 F7
+wait 300
+said Track Bass
+spin K3 -1
+spin SELECT -1
 tap SEL
 wait 300
 # the transport, the buttons' messages
