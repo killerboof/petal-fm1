@@ -41,6 +41,7 @@ LIVE12_NAMES = {n: ivs for n, ivs in [("Major", (0,2,4,5,7,9,11)), ("Minor", (0,
 class Song:
     def __init__(s, live12=True):
         s.root_note, s._scale, s.live12, s.is_playing, s.record_mode = 0, "Major", live12, False, False
+        s.exclusive_arm = True
         d1 = Device("Wavetable", [Param("Filter Freq", 20.0, 20000.0, 10010.0), Param("Res", 0.0, 1.0, 0.5),
                                   Param("Osc Pos", 0.0, 1.0, 0.0), Param("Mode", 0, 3, 1, True)])
         s.visible_tracks = [Track("Chords", d1), Track("Bass", Device("Drift", [Param("Shape", 0.0, 1.0, 0.25)])),
@@ -74,7 +75,7 @@ for live12 in (True, False):
     song = Song(live12); c = types.SimpleNamespace(song_=song, handle=lambda: 7)
     p = Petal(c); p.sent.clear(); fwd.clear()
     p.build_midi_map(1)
-    check(fwd == [(15, cc) for cc in range(102, 111)], "the FM-1's controllers forwarded: channel 16, CC 102..110")
+    check(fwd == [(15, cc) for cc in range(102, 112)], "the FM-1's controllers forwarded: channel 16, CC 102..111")
     p.update_display(); check(p.sent == [], "nothing sent before the FM-1 says hello")
     p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 0xF7))
     maj = mask_of((0,2,4,5,7,9,11))
@@ -85,9 +86,20 @@ for live12 in (True, False):
     check((0xBF,102,64) in p.sent and (0xBF,105,42) in p.sent, "hello: the values (Filter Freq half way: 64; Mode 1 of 0..3: 42)")
     p.sent.clear(); p.update_display(); check(p.sent == [], "nothing changed: nothing sent")
     # the knobs
-    p.receive_midi((0xBF, 102, 127)); check(abs(song.visible_tracks[0].view.selected_device.parameters[1].value - 20000.0) < 1e-6, "CC 102 = 127: Filter Freq to its top")
-    p.receive_midi((0xBF, 105, 127)); check(song.visible_tracks[0].view.selected_device.parameters[4].value == 3.0, "a quantized parameter lands on a whole step")
+    ff = song.visible_tracks[0].view.selected_device.parameters[1]; mode = song.visible_tracks[0].view.selected_device.parameters[4]
+    p.receive_midi((0xBF, 102, 65)); check(abs(ff.value - (10010.0 + 19980.0 / 127)) < 1e-6, "CC 102 = 65 (relative): Filter Freq up one step")
+    p.receive_midi((0xBF, 102, 64 + 63)); p.receive_midi((0xBF, 102, 64 + 63)); check(ff.value == 20000.0, "turned fast past the top: it stops at the top")
+    p.receive_midi((0xBF, 102, 60)); check(abs(ff.value - (20000.0 - 4 * 19980.0 / 127)) < 1e-6, "CC 102 = 60: down four steps")
+    for _ in range(3):
+        p.receive_midi((0xBF, 105, 65))
+    check(mode.value == 3.0, "a quantized parameter (Mode 1 of 0..3): one step a click, each click moves it (no echo fight)")
+    p.receive_midi((0xBF, 105, 64 + 40)); check(mode.value == 3.0, "and stops at its last step")
+    p.receive_midi((0xBF, 105, 63)); check(mode.value == 2.0, "CC 105 = 63: a step back")
+    p.receive_midi((0xBF, 104, 64)); check(song.visible_tracks[0].view.selected_device.parameters[3].value == 0.0, "64: no turn, nothing changes")
     p.sent.clear(); p.update_display(); check(p.sent == [], "the values the FM-1 set are not echoed back")
+    mode.value = 1.0; p.update_display(); check(p.sent == [], "while the FM-1 turns that knob, Live's value waits")
+    p._hold = [0.0] * 4; p.update_display(); check((0xBF,105,42) in p.sent, "then it goes to the FM-1 (Mode 1: 42)")
+    p.sent.clear()
     song.visible_tracks[0].view.selected_device.parameters[2].value = 1.0; p.update_display()
     check((0xBF,103,127) in p.sent, "a value changed in Live: sent to the FM-1's knob")
     # track, scene, launch, play
@@ -111,6 +123,22 @@ for live12 in (True, False):
     check(song.record_mode and song.visible_tracks[0].arm and not song.visible_tracks[1].arm,
           "CC 110 with a track already armed: that one records, nothing else armed")
     song.record_mode = False; song.stop_playing()
+    # arm the track selected (CC 111)
+    for t in song.tracks: t.arm = False
+    song.exclusive_arm = True; song.view.selected_track = song.visible_tracks[1]
+    p.receive_midi((0xBF, 111, 127)); check(song.visible_tracks[1].arm, "CC 111: the track selected armed")
+    p.sent.clear(); p.update_display()
+    check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,4) and bytes(s[6:-1]) == b"*Bass" for s in p.sent), "the FM-1 shows it armed: *Bass")
+    p.receive_midi((0xBF, 111, 127)); check(not song.visible_tracks[1].arm, "CC 111 again: disarmed")
+    song.visible_tracks[0].arm = True; p.receive_midi((0xBF, 111, 127))
+    check(song.visible_tracks[1].arm and not song.visible_tracks[0].arm, "Exclusive Arm on: arming this one disarms the other")
+    song.exclusive_arm = False; song.view.selected_track = song.visible_tracks[0]; p.receive_midi((0xBF, 111, 127))
+    check(song.visible_tracks[0].arm and song.visible_tracks[1].arm, "Exclusive Arm off: both stay armed")
+    song.view.selected_track = song.visible_tracks[2]; song.visible_tracks[2].can_be_armed = False
+    p.receive_midi((0xBF, 111, 127)); check(not song.visible_tracks[2].arm and any("can't be armed" in m for m in p.msgs), "a track that can't be armed: said, nothing else")
+    song.visible_tracks[2].can_be_armed = True
+    for t in song.tracks: t.arm = False
+    song.view.selected_track = song.visible_tracks[1]
     # the key from the FM-1
     dor = mask_of((0,2,3,5,7,9,10)); p.sent.clear()
     p.receive_midi((0xF0,0x7D,0x50,0x54,0x01,2,dor & 0x7F,dor >> 7,0xF7))

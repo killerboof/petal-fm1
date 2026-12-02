@@ -194,9 +194,26 @@ spin SELECT 1
 spin SELECT 1
 expect live_bank 1
 out
+# the knobs go to Live relative: 64 + the turn (Live's switches and lists step without fighting the knob)
 spin K1 2
 expect_out USB BF 66 42
 expect live_val0 66
+out
+spin K1 -1
+expect_out USB BF 66 3F
+expect live_val0 65
+# Live's echo while the knob turns does not pull it back; Live's value after that does
+midi USB BF 66 40
+expect live_val0 65
+wait 500
+midi USB BF 66 50
+expect live_val0 80
+# REC tapped in the LIVE bank: arm Live's track selected (CC 111), not Record, no notes cut
+out
+tap REC
+expect_out USB BF 6F 7F
+expect_no_out USB BF 6E 7F
+expect_no_out USB B0 7B 00
 spin PRESET 1
 expect_out USB BF 6A 41
 spin ALGO -1

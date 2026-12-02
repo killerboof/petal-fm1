@@ -45,6 +45,7 @@ static struct {
     /* the Live link (the PETAL Remote Script) */
     char live_name[7][17];
     uint8_t live_val[4], live_seen, live_root, live_scale;
+    uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
     uint32_t session;
     uint8_t held_mod;                    /* (the screens: the buttons physically down, bit = index) */
     uint8_t show_sel;                    /* the chord editor is showing: the button edited lights */
@@ -564,6 +565,23 @@ int app_sysex(const uint8_t *p, uint32_t n)
 }
 static void pc_live_cc(uint32_t cc, uint32_t v)
 {
-    if (proj.live_link && cc >= LIVE_CC0 && cc < LIVE_CC0 + 4u) { pc.live_val[cc - LIVE_CC0] = (uint8_t)v; pc.live_seen = 1; }
+    if (proj.live_link && cc >= LIVE_CC0 && cc < LIVE_CC0 + 4u) {
+        pc.live_seen = 1;
+        if ((int32_t)(plat_ms() - pc.live_hold[cc - LIVE_CC0]) >= 0)   /* (not while that knob turns here) */
+            pc.live_val[cc - LIVE_CC0] = (uint8_t)v;
+    }
 }
 static void pc_live_cc_out(uint32_t cc, uint32_t v) { send(pkt3(0xB0u | LIVE_CH, cc, v), TO_USB | TO_BLE); }
+#define LIVE_HOLD_MS 400u
+/* a Live bank knob turned by d: relative to Live (64 + d), so Live's own steps (a switch, a list) never fight
+ * the knob; the value shown follows at once and Live's answer takes over LIVE_HOLD_MS after the last turn */
+static void pc_live_turn(int i, int d)
+{
+    int v = pc.live_val[i] + d;
+    d = d < -63 ? -63 : d > 63 ? 63 : d;
+    if (!d)
+        return;
+    pc.live_val[i] = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+    pc.live_hold[i] = plat_ms() + LIVE_HOLD_MS;
+    pc_live_cc_out(LIVE_CC0 + (uint32_t)i, (uint32_t)(64 + d));
+}

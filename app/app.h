@@ -28,12 +28,14 @@ void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH
 #define NTRACKS 4
 #define NSCALES CF_NSCALES                 /* CoralFlower's 27 (0 Major ... 26 Chromatic) */
 #define LIVE_CH 15u                      /* the Live link's controllers: channel 16 */
-#define LIVE_CC0 102u                    /* CC 102..105: the Live bank's four knobs (both ways) */
+#define LIVE_CC0 102u                    /* CC 102..105: the Live bank's four knobs: to Live relative (64 + the
+                                          * turn), from Live the value 0..127 */
 #define LIVE_CC_TRACK 106u               /* relative: 65 next track, 63 the one before */
 #define LIVE_CC_SCENE 107u               /* relative: the scene selected */
 #define LIVE_CC_LAUNCH 108u              /* 127: launch the scene selected */
 #define LIVE_CC_PLAY 109u                /* 127: Live's transport, play / stop */
 #define LIVE_CC_REC 110u                 /* 127: Live's Record (arrangement record) on / off */
+#define LIVE_CC_ARM 111u                 /* 127: arm the track selected, or disarm it */
 uint16_t engine_ext_bpm(void);           /* the tempo of the MIDI clock heard (0: none for 1 s) */
 void pc_transport(int start);            /* MIDI Start / Stop, or PLAY: the chord engine's grid */
 

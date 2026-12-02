@@ -20,7 +20,7 @@
 
 PETAL turns a pocket keyboard into a Live controller. Start, stop and record from its buttons. Tweak the selected device from its knobs. Step through tracks, launch scenes, and keep your key and tempo in sync, with chords, bass and drums on their own MIDI channels.
 
-- **Transport.** PLAY and REC run Live from any page; REC arms a track for you.
+- **Transport.** PLAY and REC run Live from any page; REC arms a track for you, or on the LIVE bank arms the track you picked.
 - **Devices.** Four knobs follow the selected device, with its parameter names on the FM-1's screen.
 - **Session.** Pick tracks and scenes and launch them without touching the mouse.
 - **In sync.** Key and scale follow Live 12 both ways; tempo and start follow Live's sync.
@@ -51,6 +51,7 @@ cp -R ~/Downloads/PETAL-0.4.5/"Ableton Live Remote Script"/PETAL ~/Music/Ableton
 |---|---|---|
 | PLAY | Play / stop | Live link On+PLAY, any page |
 | REC | Arm the selected track (if none is armed) and record; again: stop recording | Live link On+PLAY. Hold: all notes off |
+| REC (tap) | Arm or disarm the selected track. A `*` before the track name on the FM-1 means armed | On the LIVE knob bank. Hold: all notes off |
 | PRESETS | Select track | Any page |
 | ALGORITHM | Select scene | On the LIVE knob bank |
 | SAVE | Launch the selected scene | On the LIVE knob bank |
@@ -130,6 +131,11 @@ The PETAL folder must be at `~/Music/Ableton/User Library/Remote Scripts/PETAL` 
 <details><summary><b>The LIVE tag stays pink</b></summary>
 
 Live is not hearing the FM-1. Check the Control Surface's Input and Output are the FM-1 and **Remote** is on for both ports, then unplug the FM-1 and plug it in again: PETAL says hello on every new connection.
+</details>
+
+<details><summary><b>The LIVE bank knobs do nothing, or jump</b></summary>
+
+Firmware 0.4.9 and the Remote Script that comes with it go together: the knobs now send turns, not positions. Copy the new Remote Script (step 2 above) and restart Live. A Live log line `PETAL: CC 102 = 65` means Live hears the knob.
 </details>
 
 <details><summary><b>PLAY or REC does nothing in Live</b></summary>

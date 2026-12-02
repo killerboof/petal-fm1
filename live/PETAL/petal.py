@@ -13,12 +13,15 @@ The protocol (PETAL firmware, app/chord/petal_chord.c):
 """
 from __future__ import absolute_import
 
+import time
+
 import Live
 from _Framework.ControlSurface import ControlSurface
 
 SX = (0xF0, 0x7D, 0x50, 0x54)
 CH = 15
-CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC = 102, 106, 107, 108, 109, 110
+CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC, CC_ARM = 102, 106, 107, 108, 109, 110, 111
+HOLD_S = 0.4                           # a knob turned on the FM-1: its value is not sent back until then
 
 # Live 11's scale names (song.scale_name) with their intervals: for Live 11, which has no scale_intervals, and for
 # setting Live's scale by name. Live 12 reads and checks the intervals themselves.
@@ -55,20 +58,28 @@ class Petal(ControlSurface):
             self._key_sent = None          # the key last sent to the FM-1 (root, mask): no echo either way
             self._names_sent = None
             self._vals_sent = [None] * 4
+            self._hold = [0.0] * 4
+            self._knob_log = 0.0
             self._linked = False
             self.show_message("PETAL: waiting for the FM-1 (MIDI page 2, Live link On)")
 
     # ---- MIDI from the FM-1
     def build_midi_map(self, midi_map_handle):
         ControlSurface.build_midi_map(self, midi_map_handle)
-        for cc in range(CC0, CC_REC + 1):
+        for cc in range(CC0, CC_ARM + 1):
             Live.MidiMap.forward_midi_cc(self._c_instance.handle(), midi_map_handle, CH, cc)
 
     def receive_midi(self, midi_bytes):
         if len(midi_bytes) == 3 and midi_bytes[0] == (0xB0 | CH):
-            if midi_bytes[1] >= CC_TRACK:      # (the knobs' values are too many to log)
+            now = time.time()
+            if midi_bytes[1] >= CC_TRACK or now - self._knob_log > 1.0:   # (the knobs: one line a second at most)
                 self.log_message("PETAL: CC %d = %d" % (midi_bytes[1], midi_bytes[2]))
-            self._cc(midi_bytes[1], midi_bytes[2])
+                if midi_bytes[1] < CC_TRACK:
+                    self._knob_log = now
+            try:
+                self._cc(midi_bytes[1], midi_bytes[2])
+            except Exception as e:             # (logged, so a knob that does nothing says why)
+                self.log_message("PETAL: CC %d = %d failed: %r" % (midi_bytes[1], midi_bytes[2], e))
         else:
             ControlSurface.receive_midi(self, midi_bytes)
 
@@ -82,6 +93,7 @@ class Petal(ControlSurface):
             self._linked = True
             self._key_sent = self._names_sent = None
             self._vals_sent = [None] * 4
+            self._hold = [0.0] * 4
             self.show_message("PETAL linked")
             self._sync_out(force=True)
         elif cmd == 0x01 and len(b) >= 9:  # PETAL's key
@@ -94,11 +106,7 @@ class Petal(ControlSurface):
         song = self.song()
         if CC0 <= cc < CC0 + 4:
             p = self._params()[cc - CC0]
-            if p is not None and p.is_enabled:
-                lo, hi = p.min, p.max
-                x = lo + (hi - lo) * v / 127.0
-                p.value = float(round(x)) if p.is_quantized else x
-                self._vals_sent[cc - CC0] = v
+            self._turn(cc - CC0, p, v - 64)   # relative: 64 + the turn (65 a step up, 63 a step down)
         elif cc == CC_TRACK:
             self._step(song.visible_tracks, song.view.selected_track, 1 if v >= 64 else -1, "selected_track")
         elif cc == CC_SCENE:
@@ -110,8 +118,43 @@ class Petal(ControlSurface):
                 song.stop_playing()
             else:
                 song.start_playing()
+        elif cc == CC_ARM and v:
+            self._arm(song)
         elif cc == CC_REC and v:           # REC: record now (arm a track if none is, Record on, play), or stop recording
             self._record(song)
+
+    def _turn(self, i, p, d):
+        if p is None or not p.is_enabled or d == 0 or p.max == p.min:
+            return
+        lo, hi = p.min, p.max
+        if p.is_quantized:                 # a switch or a list: one step a click, however fast the knob turns
+            x = round(p.value) + (1 if d > 0 else -1)
+        else:
+            x = p.value + (hi - lo) * d / 127.0
+        p.value = float(max(lo, min(hi, x)))
+        self._hold[i] = time.time() + HOLD_S
+        self._vals_sent[i] = self._val(p)  # (the FM-1 shows the turn already)
+
+    def _arm(self, song):
+        t = song.view.selected_track
+        if not getattr(t, "can_be_armed", False):
+            self.show_message("PETAL: %s can't be armed" % t.name)
+            self.log_message("PETAL: ARM: %s can't be armed" % t.name)
+            return
+        on = not t.arm
+        if on and getattr(song, "exclusive_arm", False):   # Live's Exclusive Arm preference: one armed track at a time
+            for o in song.tracks:
+                if o is not t and getattr(o, "can_be_armed", False) and o.arm:
+                    o.arm = False
+        t.arm = on
+        self.show_message("PETAL: %s %s" % (t.name, "armed" if on else "disarmed"))
+        self.log_message("PETAL: ARM: %s %s" % (t.name, "on" if on else "off"))
+
+    @staticmethod
+    def _val(p):
+        if p is None or p.max == p.min:
+            return 0
+        return max(0, min(127, int(round((p.value - p.min) * 127.0 / (p.max - p.min)))))
 
     def _record(self, song):
         if song.record_mode:
@@ -190,16 +233,21 @@ class Petal(ControlSurface):
             self._send_midi(SX + (0x02, r, m & 0x7F, (m >> 7) & 0x1F, 0xF7))
         ps = self._params()
         dev = song.view.selected_track.view.selected_device
+        t = song.view.selected_track
+        armed = getattr(t, "can_be_armed", False) and t.arm
         names = [p.name if p is not None else "" for p in ps] + [
-            song.view.selected_track.name, dev.name if dev is not None else "", song.view.selected_scene.name]
+            ("*" if armed else "") + t.name,   # (* armed: the FM-1 shows it before the name)
+            dev.name if dev is not None else "", song.view.selected_scene.name]
         if force or names != self._names_sent:
             self._names_sent = names
             self._vals_sent = [None] * 4
+            self._hold = [0.0] * 4
             for i, n in enumerate(names):
                 self._send_midi(SX + (0x03, i) + tuple(ascii7(n)) + (0xF7,))
         for i, p in enumerate(ps):
-            v = 0 if p is None or p.max == p.min else int(round((p.value - p.min) * 127.0 / (p.max - p.min)))
-            v = max(0, min(127, v))
+            v = self._val(p)
+            if not force and time.time() < self._hold[i]:
+                continue                   # turning on the FM-1 now: no echo to fight the knob
             if force or v != self._vals_sent[i]:
                 self._vals_sent[i] = v
                 self._send_midi((0xB0 | CH, CC0 + i, v))

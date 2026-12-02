@@ -78,6 +78,7 @@ static struct {
     uint8_t live_bank;                 /* Play: the Live bank (after D, with the Live link on) */
     uint8_t lfo_down, lfo_mod;         /* LFO: down since lfo_t; past LFO_HOLD_MS it is the mod wheel (else a tap: LOCK) */
     uint8_t rec_down, rec_held;        /* REC with the link On+PLAY: down since rec_t; past REC_HOLD_MS all notes off */
+    uint8_t rec_arm;                   /* .. pressed in the LIVE bank: a tap arms the track selected */
     uint32_t rec_t;
     uint32_t lfo_t;
     uint8_t last_vel;                  /* the last note's velocity from the keys (Touch shows it) */
@@ -771,8 +772,7 @@ static void knob_set(int k, int v)
         case K_SWING: proj.swing = (uint8_t)v; break;
         case K_DVEL0: case K_DVEL1: case K_DVEL2: case K_DVEL3: proj.drum_vel[k - K_DVEL0] = (uint8_t)v; break;
         case K_LV0: case K_LV1: case K_LV2: case K_LV3:   /* Live: the parameter follows (not saved here) */
-            pc.live_val[k - K_LV0] = (uint8_t)v;
-            pc_live_cc_out(LIVE_CC0 + (uint32_t)(k - K_LV0), (uint32_t)v);
+            pc_live_turn(k - K_LV0, v - pc.live_val[k - K_LV0]);
             return;
         case K_CKEYS: case K_PSTYLE: case K_VROT: case K_VSTYLE: case K_SECRET: case K_NAMES: {
             /* the button last pressed: its form (CoralFlower's) and voicing (PETAL's); a chord held changes live */
@@ -930,8 +930,10 @@ static void button_down(int b)
         engine_play(ui.playing);
         put_s(ui.last, ui.playing ? "Start" : "Stop");
         break;
-    case B_REC:                          /* all notes off; Live link On+PLAY: a tap is Live's Record, held is all off */
-        if (proj.live_link == 2) {
+    case B_REC:                          /* all notes off; LIVE bank: a tap arms Live's track selected; Live link
+                                          * On+PLAY: a tap is Live's Record; held is all off */
+        if (proj.live_link == 2 || (ui.view == V_PLAY && ui.live_bank)) {
+            ui.rec_arm = (uint8_t)(ui.view == V_PLAY && ui.live_bank);
             ui.rec_down = 1;
             ui.rec_held = 0;
             ui.rec_t = plat_ms();
@@ -965,7 +967,11 @@ static void button_up(int b)
         cc(64, 0);
         break;
     case B_REC:                          /* (link On+PLAY) let go before REC_HOLD_MS: Live's Record */
-        if (ui.rec_down && !ui.rec_held) {
+        if (ui.rec_down && !ui.rec_held && ui.rec_arm) {
+            pc_live_cc_out(LIVE_CC_ARM, 127);
+            put_s(ui.last, "Live: arm track");
+            say("LIVE", "ARM TRACK");
+        } else if (ui.rec_down && !ui.rec_held) {
             pc_live_cc_out(LIVE_CC_REC, 127);
             say("LIVE", "RECORD");
         }
@@ -1197,7 +1203,9 @@ static void input(void)
             if (ui.btn >> B_FX & 1u)
                 ui.fx_used = 1;
             k = view_knob((int)i);
-            if (k != K_NONE) {
+            if (k >= K_LV0 && k <= K_LV3) {      /* Live's parameters: the turn itself (relative) */
+                pc_live_turn(k - K_LV0, accel(EN_K1 + (int)i, e, 127));
+            } else if (k != K_NONE) {
                 knob_range(k, &lo, &hi);
                 knob_set(k, knob_get(k) + accel(EN_K1 + (int)i, e, hi - lo));
             }
@@ -2393,9 +2401,12 @@ static void sp_knob(int k)                       /* a knob's readout: its name, 
 
 static void sp_track(void)                       /* "Track Chords": Live's track, as PRESETS selects it */
 {
+    const char *n = pc.live_name[4];
     sp_n = 0;
     sp_cat("Track ");
-    sp_cat(pc.live_name[4]);
+    sp_cat(n[0] == '*' ? n + 1 : n);                /* ("*Bass": armed, the Remote Script's mark) */
+    if (n[0] == '*')
+        sp_cat(", armed");
 }
 static void sp_channel(void)
 {

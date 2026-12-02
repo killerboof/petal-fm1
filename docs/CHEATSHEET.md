@@ -18,7 +18,7 @@
 | LFO tap / hold | Lock on or off / mod wheel |
 | OCT− · OCT+ | octave down / up |
 | ENV hold · ENV ×2 | sustain · sustain locked |
-| REC | all notes off (Live link On+PLAY: tap = Live's Record, hold = all notes off) |
+| REC | all notes off (Live link On+PLAY: tap = Live's Record, hold = all notes off; LIVE knob bank: tap = arm or disarm the selected track) |
 | PLAY | PETAL's drums (Live link On+PLAY: Live's play / stop) |
 | PRESETS | Ableton Live's tracks, next / before, on any page (the Remote Script) |
 
