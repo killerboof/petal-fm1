@@ -1182,8 +1182,9 @@ static void input(void)
             say("BLUETOOTH", "STARTING");
         }
     }
-    if ((e = plat_enc(EN_ALGO)) != 0 && ui.view == V_PLAY && ui.live_bank) {   /* Live bank: the scene */
-        pc_live_cc_out(LIVE_CC_SCENE, e > 0 ? 65u : 63u);
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.view == V_PLAY && ui.live_bank) {   /* Live bank: the track */
+        pc_live_cc_out(LIVE_CC_TRACK, e > 0 ? 65u : 63u);
+        put_s(ui.last, e > 0 ? "Live: next track" : "Live: track before");
     } else if (e != 0) {
         int c = clamp(proj.chan + e, 0, 15);
         if (c != proj.chan) {
@@ -2123,7 +2124,7 @@ static void footer_text(const char **a, const char **b, const char **c)
     case V_PLAY:
         if (ui.live_bank) {                      /* the Live bank: what the other controls do here */
             *a = "PRESETS: PAGE";
-            *b = "ALGO: SCENE";
+            *b = "ALGO: TRACK";
             *c = "SAVE: LAUNCH";
         } else {
             *a = "SELECT, FX: BANK";

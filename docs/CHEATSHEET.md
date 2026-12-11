@@ -48,7 +48,7 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 | KNOB 1 to 4 | four of the selected device's parameters (names and values on screen) |
 | PRESETS | the page: parameters 1-4, 5-8, 9-12, 13-16 (LIVE P1 to P4 on screen). A new device starts on page 1 |
 | REC | tap: arm or disarm the selected track |
-| ALGORITHM | select scene |
+| ALGORITHM | select track |
 | SAVE | launch the selected scene |
 
 ## Chords, in detail

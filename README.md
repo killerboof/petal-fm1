@@ -30,7 +30,7 @@ PETAL turns a pocket keyboard into a Live controller. Start, stop and record fro
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.5.0.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
+**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.5.1.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
 
 **2. Add the Remote Script.** On this page press **Code**, then **Download ZIP**, and unzip it. Quit Live, then in Terminal:
 
@@ -53,7 +53,7 @@ cp -R ~/Downloads/petal-fm1-petal/live/PETAL ~/Music/Ableton/"User Library"/"Rem
 | REC | Arm the selected track (if none is armed) and record; again: stop recording | Live link On+PLAY. Hold: all notes off |
 | REC (tap) | Arm or disarm the selected track. A `*` before the track name on the FM-1 means armed | On the LIVE knob bank. Hold: all notes off |
 | PRESETS | Select track | Any page but the LIVE bank |
-| ALGORITHM | Select scene | On the LIVE knob bank |
+| ALGORITHM | Select track | On the LIVE knob bank |
 | SAVE | Launch the selected scene | On the LIVE knob bank |
 | KNOB 1-4 | Four of the selected device's parameters | On the LIVE knob bank |
 | PRESETS | Page of parameters: 1-4, 5-8, 9-12, 13-16. A new device starts on page 1 | On the LIVE knob bank |
