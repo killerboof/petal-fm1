@@ -1193,7 +1193,15 @@ static void input(void)
             mark_dirty();
         }
     }
-    if ((e = plat_enc(EN_PRESET)) != 0) {        /* PRESETS: Ableton Live's tracks, on every page (the Remote Script) */
+    if ((e = plat_enc(EN_PRESET)) != 0 && ui.view == V_PLAY && ui.live_bank) {   /* LIVE bank: the page of the
+                                                                                     * device's parameters, 1..4 round */
+        static const char *const PG[LIVE_PAGES] = {"PAGE 1", "PAGE 2", "PAGE 3", "PAGE 4"};
+        pc.live_page = (uint8_t)((pc.live_page + (e > 0 ? 1u : LIVE_PAGES - 1u)) % LIVE_PAGES);
+        memset(pc.live_hold, 0, sizeof pc.live_hold);
+        pc_live_cc_out(LIVE_CC_PAGE, pc.live_page);
+        put_u(put_s(ui.last, "Live: page "), pc.live_page + 1u);
+        say("LIVE", PG[pc.live_page]);
+    } else if (e != 0) {                         /* PRESETS: Ableton Live's tracks, on every other page */
         pc_live_cc_out(LIVE_CC_TRACK, e > 0 ? 65u : 63u);
         put_s(ui.last, e > 0 ? "Live: next track" : "Live: track before");
     }
@@ -1968,7 +1976,7 @@ static void draw_main(void)
         }
         h = hash(h, (uint32_t)ui.mpage | (uint32_t)ui.live_bank << 2 | (uint32_t)proj.live_link << 3 | (uint32_t)pc.live_seen << 4 |
                         (uint32_t)proj.raw_ch << 14 | (uint32_t)proj.rec_tight << 19 | (uint32_t)proj.swing << 20 |
-                        (uint32_t)pc.held_mod << 22);
+                        (uint32_t)pc.held_mod << 22 | (uint32_t)pc.live_page << 24);
         for (j = 0; j < 7; j++)
             h = hash_s(h, pc.live_name[j]);
         for (j = 0; j < 4; j++)
@@ -2084,7 +2092,7 @@ static void knob_tag(char *t, int *dots, int *cur)
     char *b = put_s(t, T[ui.view]);
     *dots = 0;
     if (ui.view == V_PLAY && ui.live_bank) {     /* the Live bank: the device's parameters */
-        put_s(t, "LIVE");
+        put_u(put_s(t, "LIVE P"), pc.live_page + 1u);
         *dots = NBANKS + 1;
         *cur = NBANKS;
     } else if (ui.view == V_PLAY) {
@@ -2114,7 +2122,7 @@ static void footer_text(const char **a, const char **b, const char **c)
     switch (ui.view) {
     case V_PLAY:
         if (ui.live_bank) {                      /* the Live bank: what the other controls do here */
-            *a = "PRESETS: TRACK";
+            *a = "PRESETS: PAGE";
             *b = "ALGO: SCENE";
             *c = "SAVE: LAUNCH";
         } else {

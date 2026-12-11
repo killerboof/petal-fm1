@@ -127,6 +127,8 @@ int app_expect(const char *what, int *got)
         g = proj.live_link;
     else if (!strcmp(what, "live_bank"))
         g = ui.live_bank;
+    else if (!strcmp(what, "live_page"))   /* the LIVE bank's page 0..3 */
+        g = pc.live_page;
     else if (!strcmp(what, "live_seen"))
         g = pc.live_seen;
     else if (!strncmp(what, "live_val", 8))

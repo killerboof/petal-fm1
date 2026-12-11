@@ -20,7 +20,7 @@
 | ENV hold · ENV ×2 | sustain · sustain locked |
 | REC | all notes off (Live link On+PLAY: tap = Live's Record, hold = all notes off; LIVE knob bank: tap = arm or disarm the selected track) |
 | PLAY | PETAL's drums (Live link On+PLAY: Live's play / stop) |
-| PRESETS | Ableton Live's tracks, next / before, on any page (the Remote Script) |
+| PRESETS | Ableton Live's tracks, next / before, on any page but the LIVE bank (the Remote Script) |
 
 ## Pages
 
@@ -45,7 +45,9 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 
 | Control | In Ableton Live |
 |---|---|
-| KNOB 1 to 4 | the selected device's first four parameters (names and values on screen) |
+| KNOB 1 to 4 | four of the selected device's parameters (names and values on screen) |
+| PRESETS | the page: parameters 1-4, 5-8, 9-12, 13-16 (LIVE P1 to P4 on screen). A new device starts on page 1 |
+| REC | tap: arm or disarm the selected track |
 | ALGORITHM | select scene |
 | SAVE | launch the selected scene |
 

@@ -43,7 +43,8 @@ class Song:
         s.root_note, s._scale, s.live12, s.is_playing, s.record_mode = 0, "Major", live12, False, False
         s.exclusive_arm = True
         d1 = Device("Wavetable", [Param("Filter Freq", 20.0, 20000.0, 10010.0), Param("Res", 0.0, 1.0, 0.5),
-                                  Param("Osc Pos", 0.0, 1.0, 0.0), Param("Mode", 0, 3, 1, True)])
+                                  Param("Osc Pos", 0.0, 1.0, 0.0), Param("Mode", 0, 3, 1, True)] +
+                    [Param("P%d" % n, 0.0, 1.0, 0.0) for n in range(5, 11)])   # (11 parameters: page 3 is part full)
         s.visible_tracks = [Track("Chords", d1), Track("Bass", Device("Drift", [Param("Shape", 0.0, 1.0, 0.25)])),
                             Track("Drums", None)]
         s.scenes = [Scene("Intro"), Scene("Verse"), Scene("Chorus")]
@@ -75,7 +76,7 @@ for live12 in (True, False):
     song = Song(live12); c = types.SimpleNamespace(song_=song, handle=lambda: 7)
     p = Petal(c); p.sent.clear(); fwd.clear()
     p.build_midi_map(1)
-    check(fwd == [(15, cc) for cc in range(102, 112)], "the FM-1's controllers forwarded: channel 16, CC 102..111")
+    check(fwd == [(15, cc) for cc in range(102, 113)], "the FM-1's controllers forwarded: channel 16, CC 102..112")
     p.update_display(); check(p.sent == [], "nothing sent before the FM-1 says hello")
     p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 0xF7))
     maj = mask_of((0,2,4,5,7,9,11))
@@ -102,6 +103,20 @@ for live12 in (True, False):
     p.sent.clear()
     song.visible_tracks[0].view.selected_device.parameters[2].value = 1.0; p.update_display()
     check((0xBF,103,127) in p.sent, "a value changed in Live: sent to the FM-1's knob")
+    # the Live bank's pages (CC 112): parameters 1-4, 5-8, 9-12, 13-16
+    dev = song.view.selected_track.view.selected_device
+    p.sent.clear(); p.receive_midi((0xBF, 112, 1)); p.update_display()
+    check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and bytes(s[6:-1]) == b"P5" for s in p.sent), "page 2: parameter 5 (P5) on knob 1")
+    check(not any(s[:3] == (0xBF,112,1) for s in p.sent), "the FM-1's page is not echoed back")
+    p.receive_midi((0xBF, 102, 65)); check(abs(dev.parameters[5].value - 1.0 / 127) < 1e-9, "knob 1 on page 2 turns parameter 5")
+    p.sent.clear(); p.receive_midi((0xBF, 112, 2)); p.update_display()
+    names = {s[5]: bytes(s[6:-1]) for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03)}
+    check(names.get(0) == b"P9" and names.get(2) == b"" and names.get(3) == b"", "page 3: P9, P10, then empty knobs")
+    p.receive_midi((0xBF, 104, 65)); check(True, "a knob with no parameter: nothing happens, no error")
+    p.receive_midi((0xBF, 112, 3)); p.sent.clear(); p.update_display()
+    check(all(len(s) == 7 for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] < 4), "page 4: all four knobs empty")
+    p.sent.clear(); p.handle_sysex((0xF0,0x7D,0x50,0x54,0x04,0xF7)); check((0xBF,112,3) in p.sent, "hello: Live sends its page to the FM-1")
+    p.receive_midi((0xBF, 112, 0)); p.update_display()
     # track, scene, launch, play
     p.sent.clear(); p.receive_midi((0xBF, 106, 65)); check(song.view.selected_track.name == "Bass", "CC 106 = 65: the next track")
     p.update_display(); check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,4) and bytes(s[6:-1]) == b"Bass" for s in p.sent)
@@ -110,6 +125,10 @@ for live12 in (True, False):
     p.receive_midi((0xBF, 106, 65)); p.receive_midi((0xBF, 106, 65)); check(song.view.selected_track.name == "Drums", "the last track: it stays")
     p.update_display(); check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and len(s) == 7 for s in p.sent), "no device: empty names")
     p.receive_midi((0xBF, 106, 63)); check(song.view.selected_track.name == "Bass", "CC 106 = 63: back")
+    p.receive_midi((0xBF, 112, 2)); p.update_display(); p.sent.clear(); p.receive_midi((0xBF, 106, 63)); p.update_display()
+    check((0xBF,112,0) in p.sent, "another device: back to page 1, and the FM-1 told")
+    check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and bytes(s[6:-1]) == b"Filter Freq" for s in p.sent), "with its first four names")
+    p.receive_midi((0xBF, 106, 65))
     p.receive_midi((0xBF, 107, 65)); check(song.view.selected_scene.name == "Verse", "CC 107: the next scene")
     p.receive_midi((0xBF, 108, 127)); check(song.scenes[1].fired == 1, "CC 108: the scene launched")
     p.receive_midi((0xBF, 109, 127)); check(song.is_playing, "CC 109: play"); p.receive_midi((0xBF, 109, 127)); check(not song.is_playing, "CC 109: stop")

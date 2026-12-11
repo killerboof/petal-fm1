@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""PETAL Remote Script: the key and scale both ways, the Live bank (the selected device's first four parameters),
+"""PETAL Remote Script: the key and scale both ways, the Live bank (the selected device's first 16 parameters, 4 pages of 4),
 track and scene selection, scene launch and play / stop, with names and values sent back to the FM-1's screen.
 
 The protocol (PETAL firmware, app/chord/petal_chord.c):
@@ -7,7 +7,10 @@ The protocol (PETAL firmware, app/chord/petal_chord.c):
   F0 7D 50 54 02 root lo hi F7   Live -> FM-1: Live's key
   F0 7D 50 54 03 i text F7       Live -> FM-1: a name (0..3 the parameters, 4 track, 5 device, 6 scene)
   F0 7D 50 54 04 F7              FM-1 -> Live: hello; Live answers with its key, the names and the values
-  channel 16: CC 102..105 the Live bank's knobs (both ways, absolute), 106 track and 107 scene (65 next, 63 back),
+  channel 16: CC 102..105 the Live bank's knobs (to Live relative, 64 + the turn; to the FM-1 the value 0..127),
+              112 the Live bank's page 0..3 (parameters 1-4, 5-8, 9-12, 13-16; both ways: the FM-1 turns it, Live
+              sends it on hello and resets it to 0 for a new device), 111 = 127 arm the selected track or disarm it,
+              106 track and 107 scene (65 next, 63 back),
               108 = 127 launch the scene selected, 109 = 127 play / stop, 110 = 127 record (arms the selected track if
               none is, Record on, plays) or, recording, Record off
 """
@@ -20,7 +23,8 @@ from _Framework.ControlSurface import ControlSurface
 
 SX = (0xF0, 0x7D, 0x50, 0x54)
 CH = 15
-CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC, CC_ARM = 102, 106, 107, 108, 109, 110, 111
+CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC, CC_ARM, CC_PAGE = 102, 106, 107, 108, 109, 110, 111, 112
+PAGES = 4
 HOLD_S = 0.4                           # a knob turned on the FM-1: its value is not sent back until then
 
 # Live 11's scale names (song.scale_name) with their intervals: for Live 11, which has no scale_intervals, and for
@@ -60,13 +64,16 @@ class Petal(ControlSurface):
             self._vals_sent = [None] * 4
             self._hold = [0.0] * 4
             self._knob_log = 0.0
+            self._page = 0                 # the Live bank's page: parameters 1 + 4 * page ..
+            self._page_sent = None
+            self._dev = None
             self._linked = False
             self.show_message("PETAL: waiting for the FM-1 (MIDI page 2, Live link On)")
 
     # ---- MIDI from the FM-1
     def build_midi_map(self, midi_map_handle):
         ControlSurface.build_midi_map(self, midi_map_handle)
-        for cc in range(CC0, CC_ARM + 1):
+        for cc in range(CC0, CC_PAGE + 1):
             Live.MidiMap.forward_midi_cc(self._c_instance.handle(), midi_map_handle, CH, cc)
 
     def receive_midi(self, midi_bytes):
@@ -91,7 +98,7 @@ class Petal(ControlSurface):
         self.log_message("PETAL: SysEx %02X from the FM-1" % cmd)
         if cmd == 0x04:                    # hello: the FM-1 is there
             self._linked = True
-            self._key_sent = self._names_sent = None
+            self._key_sent = self._names_sent = self._page_sent = None
             self._vals_sent = [None] * 4
             self._hold = [0.0] * 4
             self.show_message("PETAL linked")
@@ -118,6 +125,12 @@ class Petal(ControlSurface):
                 song.stop_playing()
             else:
                 song.start_playing()
+        elif cc == CC_PAGE:
+            self._dev = song.view.selected_track.view.selected_device   # (the page is for the device there now)
+            self._page = self._page_sent = v % PAGES
+            self._names_sent = None        # (the new page's names and values go to the FM-1 at once)
+            self._hold = [0.0] * 4
+            self.show_message("PETAL: parameters %d-%d" % (1 + 4 * self._page, 4 + 4 * self._page))
         elif cc == CC_ARM and v:
             self._arm(song)
         elif cc == CC_REC and v:           # REC: record now (arm a track if none is, Record on, play), or stop recording
@@ -221,7 +234,8 @@ class Petal(ControlSurface):
 
     def _params(self):
         dev = self.song().view.selected_track.view.selected_device
-        ps = list(dev.parameters)[1:5] if dev is not None else []   # (parameters[0] is Device On)
+        a = 1 + 4 * self._page             # (parameters[0] is Device On)
+        ps = list(dev.parameters)[a:a + 4] if dev is not None else []
         return ps + [None] * (4 - len(ps))
 
     def _sync_out(self, force):
@@ -231,8 +245,14 @@ class Petal(ControlSurface):
             self._key_sent = key
             r, m = key
             self._send_midi(SX + (0x02, r, m & 0x7F, (m >> 7) & 0x1F, 0xF7))
-        ps = self._params()
         dev = song.view.selected_track.view.selected_device
+        if dev != self._dev:               # a new device: its first page
+            self._dev = dev
+            self._page = 0
+        if force or self._page != self._page_sent:
+            self._page_sent = self._page
+            self._send_midi((0xB0 | CH, CC_PAGE, self._page))
+        ps = self._params()
         t = song.view.selected_track
         armed = getattr(t, "can_be_armed", False) and t.arm
         names = [p.name if p is not None else "" for p in ps] + [

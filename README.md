@@ -52,10 +52,11 @@ cp -R ~/Downloads/petal-fm1-petal/live/PETAL ~/Music/Ableton/"User Library"/"Rem
 | PLAY | Play / stop | Live link On+PLAY, any page |
 | REC | Arm the selected track (if none is armed) and record; again: stop recording | Live link On+PLAY. Hold: all notes off |
 | REC (tap) | Arm or disarm the selected track. A `*` before the track name on the FM-1 means armed | On the LIVE knob bank. Hold: all notes off |
-| PRESETS | Select track | Any page |
+| PRESETS | Select track | Any page but the LIVE bank |
 | ALGORITHM | Select scene | On the LIVE knob bank |
 | SAVE | Launch the selected scene | On the LIVE knob bank |
-| KNOB 1-4 | The selected device's first four parameters | On the LIVE knob bank |
+| KNOB 1-4 | Four of the selected device's parameters | On the LIVE knob bank |
+| PRESETS | Page of parameters: 1-4, 5-8, 9-12, 13-16. A new device starts on page 1 | On the LIVE knob bank |
 | KNOB 1-4 | 16 controllers for MIDI Map | Banks A to D |
 | Black keys | Chord buttons | Tap to latch, hold several to combine |
 | White keys | Notes in your key and scale | |

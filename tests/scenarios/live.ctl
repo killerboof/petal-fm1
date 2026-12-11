@@ -185,7 +185,7 @@ sysex F0 7D 50 54 03 00 43 75 74 6F 66 66 F7
 expect live_name0 1
 midi USB BF 66 40
 expect live_val0 64
-# the Live bank (Play page, after D): KNOB 1 sends CC 102 on channel 16; PRESETS the track, ALGORITHM the scene,
+# the Live bank (Play page, after D): KNOB 1 sends CC 102 on channel 16; PRESETS the page, ALGORITHM the scene,
 # SAVE launches, PLAY is Live's transport (not the drums)
 tap HOME
 spin SELECT 1
@@ -214,8 +214,25 @@ tap REC
 expect_out USB BF 6F 7F
 expect_no_out USB BF 6E 7F
 expect_no_out USB B0 7B 00
+# PRESETS in the LIVE bank: the page of the device's parameters (CC 112), 1..4 and round; not the track
+out
 spin PRESET 1
-expect_out USB BF 6A 41
+expect_out USB BF 70 01
+expect_no_out USB BF 6A 41
+expect live_page 1
+spin PRESET 1
+spin PRESET 1
+spin PRESET 1
+expect live_page 0
+expect_out USB BF 70 00
+spin PRESET -1
+expect live_page 3
+expect_out USB BF 70 03
+# Live's page (hello, a new device) is taken; a bad one is not
+midi USB BF 70 00
+expect live_page 0
+midi USB BF 70 09
+expect live_page 0
 spin ALGO -1
 expect_out USB BF 6B 3F
 tap SAVE

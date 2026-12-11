@@ -44,7 +44,7 @@ static struct {
     uint16_t last_tempo, bpm;
     /* the Live link (the PETAL Remote Script) */
     char live_name[7][17];
-    uint8_t live_val[4], live_seen, live_root, live_scale;
+    uint8_t live_val[4], live_seen, live_root, live_scale, live_page;
     uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
     uint32_t session;
     uint8_t held_mod;                    /* (the screens: the buttons physically down, bit = index) */
@@ -565,6 +565,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
 }
 static void pc_live_cc(uint32_t cc, uint32_t v)
 {
+    if (proj.live_link && cc == LIVE_CC_PAGE && v < LIVE_PAGES) {   /* Live's page: hello, or a new device */
+        pc.live_page = (uint8_t)v;
+        memset(pc.live_hold, 0, sizeof pc.live_hold);
+    }
     if (proj.live_link && cc >= LIVE_CC0 && cc < LIVE_CC0 + 4u) {
         pc.live_seen = 1;
         if ((int32_t)(plat_ms() - pc.live_hold[cc - LIVE_CC0]) >= 0)   /* (not while that knob turns here) */
