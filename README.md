@@ -136,7 +136,7 @@ Live is not hearing the FM-1. Check the Control Surface's Input and Output are t
 
 <details><summary><b>The LIVE bank knobs do nothing, or jump</b></summary>
 
-Firmware 0.4.9 and the Remote Script that comes with it go together: the knobs now send turns, not positions. Copy the new Remote Script (step 2 above) and restart Live. A Live log line `PETAL: CC 102 = 65` means Live hears the knob.
+The firmware and the Remote Script of the same version go together (since 0.4.9 the knobs send turns, not positions; 0.5.0 adds the pages). Copy the Remote Script from the same release (step 2 above) and restart Live. A Live log line `PETAL: CC 102 = 65` means Live hears the knob.
 </details>
 
 <details><summary><b>PLAY or REC does nothing in Live</b></summary>
