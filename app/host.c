@@ -134,6 +134,10 @@ int app_expect(const char *what, int *got)
         g = proj.live_link;
     else if (!strcmp(what, "live_bank"))
         g = ui.live_bank;
+    else if (!strcmp(what, "hellos"))      /* hellos the FM-1 has sent */
+        g = pc.hellos;
+    else if (!strcmp(what, "live_ver"))    /* the Remote Script's protocol (0: none said) */
+        g = pc.live_ver;
     else if (!strcmp(what, "live_pages"))  /* the Live pages setting */
         g = proj.live_pages;
     else if (!strcmp(what, "live_none"))   /* no Remote Script answered (the Live page says where to get it) */

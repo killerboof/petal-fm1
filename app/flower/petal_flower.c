@@ -55,6 +55,7 @@ static struct {
     uint8_t live_ver, live_state, live_warned;    /* the Remote Script's protocol (0: none said), LIVE_S_*, told once */
     uint8_t live_none;                            /* no Remote Script answered LIVE_NONE_MS after hello (told once) */
     uint8_t hello_pending;                        /* hello sent, the script's protocol not back yet */
+    uint8_t hellos;                               /* (hellos sent: the tests count them) */
     uint32_t hello_t;
     uint8_t live_val[4], live_seen, live_root, live_scale, live_page;
     uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
@@ -541,6 +542,7 @@ static void pc_live_hello(void)
     pc.session = plat_usb_session();
     pc.live_ver = pc.live_warned = pc.live_none = 0;
     pc.hello_pending = 1;
+    pc.hellos++;
     pc.hello_t = plat_ms();
     if (proj.live_link) {
         plat_sysex_send(f, 7);
@@ -588,8 +590,9 @@ int app_sysex(const uint8_t *p, uint32_t n)
         if (n >= 10) pc.live_state = p[9];          /* (0.7: Live's state) */
     } else if (p[3] == 0x08 && n >= 5) {          /* the Remote Script's protocol */
         if (!pc.hello_pending || pc.live_none)    /* (unasked, or long after hello: a script just started in Live; hello again, so it */
-            pc_live_hello();                      /* gets the key, the page and all) */
-        pc.hello_pending = 0;
+            pc_live_hello();                      /* gets the key, the page and all; its answer clears pending) */
+        else
+            pc.hello_pending = 0;                 /* the answer to our hello: nothing more (no hello loop) */
         pc.live_ver = p[4];
     } else if (p[3] == 0x07 && n >= 5) {          /* what Live did (Undo, Capture ...): across the top bar */
         char t[21];
