@@ -58,6 +58,7 @@ void project_defaults(void)
     proj.raw_ch = 0;                             /* the keys-pressed channel: off */
     proj.live_link = 0;
     proj.swing = 0;
+    proj.theme = 0;
     {
         int t;
         for (t = 0; t < NTRACKS; t++)

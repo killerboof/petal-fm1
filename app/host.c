@@ -127,6 +127,10 @@ int app_expect(const char *what, int *got)
         g = proj.live_link;
     else if (!strcmp(what, "live_bank"))
         g = ui.live_bank;
+    else if (!strcmp(what, "theme"))       /* the screen's theme (ui.c THEMES) */
+        g = proj.theme;
+    else if (!strcmp(what, "live_vlen0"))   /* Live's text for knob 1's value: its length */
+        g = (int)strlen(pc.live_name[7]);
     else if (!strcmp(what, "live_page"))   /* the LIVE bank's page 0..3 */
         g = pc.live_page;
     else if (!strcmp(what, "live_seen"))
@@ -172,6 +176,10 @@ int app_expect(const char *what, int *got)
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
 {
     (void)a, (void)b, (void)c, (void)d;
+    if (!strcmp(cmd, "splash")) {        /* the start screen, as the device shows it before the app (then a "shot") */
+        ui_splash();
+        return 1;
+    }
     if (!strcmp(cmd, "fixed")) {         /* the keys at the fixed velocity, no aftertouch */
         proj.touch = 0;
         proj.at_mode = AT_OFF;

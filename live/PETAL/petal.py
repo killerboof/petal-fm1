@@ -10,6 +10,9 @@ The protocol (PETAL firmware, app/chord/petal_chord.c):
   channel 16: CC 102..105 the Live bank's knobs (to Live relative, 64 + the turn; to the FM-1 the value 0..127),
               112 the Live bank's page 0..3 (parameters 1-4, 5-8, 9-12, 13-16; both ways: the FM-1 turns it, Live
               sends it on hello and resets it to 0 for a new device), 111 = 127 arm the selected track or disarm it,
+              SysEx 03 i text, i 7..10: the knobs' values as Live shows them ("1.2 kHz"),
+              SysEx 05 bar(14 bit) beat tempo*10(14 bit): Live's song position and tempo,
+              SysEx 06 r g b flags: the selected track's color (7 bit each) and 1 mute, 2 solo, 4 armed, 8 has a color,
               113 = 127 quantize the selected clip (to Live's Record Quantization, 1/16 when that is off),
               106 track and 107 scene (65 next, 63 back),
               108 = 127 launch the scene selected, 109 = 127 play / stop, 110 = 127 record (arms the selected track if
@@ -63,6 +66,8 @@ class Petal(ControlSurface):
             self._key_sent = None          # the key last sent to the FM-1 (root, mask): no echo either way
             self._names_sent = None
             self._vals_sent = [None] * 4
+            self._vtxt_sent = [None] * 4   # the values' text, the position, the track's color and flags last sent
+            self._pos_sent = self._tinfo_sent = None
             self._hold = [0.0] * 4
             self._knob_log = 0.0
             self._page = 0                 # the Live bank's page: parameters 1 + 4 * page ..
@@ -99,7 +104,8 @@ class Petal(ControlSurface):
         self.log_message("PETAL: SysEx %02X from the FM-1" % cmd)
         if cmd == 0x04:                    # hello: the FM-1 is there
             self._linked = True
-            self._key_sent = self._names_sent = self._page_sent = None
+            self._key_sent = self._names_sent = self._page_sent = self._pos_sent = self._tinfo_sent = None
+            self._vtxt_sent = [None] * 4
             self._vals_sent = [None] * 4
             self._hold = [0.0] * 4
             self.show_message("PETAL linked")
@@ -167,6 +173,37 @@ class Petal(ControlSurface):
         clip.quantize(grid, 1.0)
         self.show_message("PETAL: quantized %s" % clip.name)
         self.log_message("PETAL: QUANTIZE: %s to %s" % (clip.name, grid))
+
+    @staticmethod
+    def _vtext(p):
+        if p is None:
+            return ""
+        try:
+            txt = p.str_for_value(p.value)
+        except Exception:
+            txt = str(p)
+        return txt.strip()[:10]
+
+    @staticmethod
+    def _position(song):
+        try:
+            bt = song.get_current_beats_song_time()
+            bar, beat = int(bt.bars), int(bt.beats)
+        except Exception:                  # (no BeatTime: from the song time and the time signature)
+            n = max(1, int(getattr(song, "signature_numerator", 4)))
+            t = max(0.0, float(song.current_song_time))
+            bar, beat = int(t // n) + 1, int(t % n) + 1
+        return (max(1, min(16383, bar)), max(1, min(127, beat)), max(0, min(16383, int(round(song.tempo * 10)))))
+
+    @staticmethod
+    def _track_info(t):
+        c = getattr(t, "color", None)
+        flags = (1 if getattr(t, "mute", False) else 0) | (2 if getattr(t, "solo", False) else 0) | \
+                (4 if getattr(t, "can_be_armed", False) and t.arm else 0)
+        if c is None:
+            return (0, 0, 0, flags)
+        c = int(c)
+        return ((c >> 17) & 0x7F, (c >> 9) & 0x7F, (c >> 1) & 0x7F, flags | 8)
 
     def _arm(self, song):
         t = song.view.selected_track
@@ -276,14 +313,28 @@ class Petal(ControlSurface):
         t = song.view.selected_track
         armed = getattr(t, "can_be_armed", False) and t.arm
         names = [p.name if p is not None else "" for p in ps] + [
-            ("*" if armed else "") + t.name,   # (* armed: the FM-1 shows it before the name)
-            dev.name if dev is not None else "", song.view.selected_scene.name]
+            t.name, dev.name if dev is not None else "", song.view.selected_scene.name]
         if force or names != self._names_sent:
             self._names_sent = names
             self._vals_sent = [None] * 4
             self._hold = [0.0] * 4
+            self._vtxt_sent = [None] * 4
             for i, n in enumerate(names):
                 self._send_midi(SX + (0x03, i) + tuple(ascii7(n)) + (0xF7,))
+        for i in range(4):                 # the values as Live shows them, each when it changes
+            txt = self._vtext(ps[i] if i < len(ps) else None)
+            if force or txt != self._vtxt_sent[i]:
+                self._vtxt_sent[i] = txt
+                self._send_midi(SX + (0x03, 7 + i) + tuple(ascii7(txt)) + (0xF7,))
+        pos = self._position(song)
+        if force or pos != self._pos_sent:
+            self._pos_sent = pos
+            bar, beat, t10 = pos
+            self._send_midi(SX + (0x05, bar & 0x7F, (bar >> 7) & 0x7F, beat & 0x7F, t10 & 0x7F, (t10 >> 7) & 0x7F, 0xF7))
+        tinfo = self._track_info(t)
+        if force or tinfo != self._tinfo_sent:
+            self._tinfo_sent = tinfo
+            self._send_midi(SX + (0x06,) + tinfo + (0xF7,))
         for i, p in enumerate(ps):
             v = self._val(p)
             if not force and time.time() < self._hold[i]:

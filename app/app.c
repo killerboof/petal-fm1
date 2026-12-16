@@ -51,19 +51,7 @@ void app_ui_init(void)
 void app_frame(void) { ui_frame(); }
 void app_input_only(void) { ui_input_only(); }
 void app_say(const char *a, const char *b) { ui_say(a, b); }
-void app_splash(void)                    /* ui.c's Night Bloom: plum ground, petal pink underline */
-{
-    lcd_fill(0, 0, 240, 240, RGB(27, 20, 36));
-    cv_begin(240, 64, RGB(27, 20, 36));
-    {
-        int32_t w = text_w(&FONT_L, APP_NAME);
-        cv_text((240 - w) / 2, 0, &FONT_L, APP_NAME, RGB(246, 236, 244));
-        cv_rect((240 - w) / 2, 37, w, 2, RGB(255, 138, 176));
-        w = text_w(&FONT_S, APP_TAGLINE);
-        cv_text((240 - w) / 2, 44, &FONT_S, APP_TAGLINE, RGB(166, 150, 186));
-    }
-    cv_blit(0, 92);
-}
+void app_splash(void) { ui_splash(); }    /* ui.c: PETAL's mark, name and tagline, in the theme */
 
 #ifdef PLAT_HOST
 #include "host.c"                        /* the host simulator's part: checks and commands */

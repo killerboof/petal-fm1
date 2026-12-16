@@ -30,12 +30,14 @@
 | **SEL** | Keys 1 | Key | Scale (27) | Algorithm | Quantize | next page |
 | SEL again | Chord editor | Type | Adds | Inversion / Auto | Bass note | picks the button |
 | SEL again | Voice & bass | Bass | Bass octave | Voicing | Button octave | next page |
-| **ARP** | Perform | Mode | Rate (strum: speed) | Octaves | Gate | latch |
+| **ARP** | Perform | Mode | Rate | Octaves | Gate (strum: ms between notes) | latch |
 | **SEQ** | Drums | Steps | Hits | Rotate | Note | track |
 | **EDIT** | MIDI 1 | Chord channel | Bass channel | Drum channel | | next page |
 | | MIDI 2 · Ableton Live | Keys channel | Record tight | **Live link** | Swing | next page |
 | | MIDI 3 · Drums | Kick velocity | Snare velocity | Hat velocity | Tom velocity | next page |
 | **GLO** | Setup | Tempo | Clock | MASTER | Glow | next page |
+| | Setup 2 · Touch | Velocity | Curve | Aftertouch | AT sens | next page |
+| | Setup 3 · Bluetooth, screen | Bluetooth device | **Theme** | | Bluetooth on/off | next page |
 
 On the Play page: **FX** tap steps the knob banks too; **FX hold** + a knob sets that knob's CC. Each bank's four knobs send CCs you can MIDI-map in Live; MASTER sends volume (CC 7).
 
@@ -50,6 +52,8 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 | REC | tap: arm or disarm the selected track |
 | ALGORITHM | select track |
 | SAVE | tap: launch the selected scene; hold 1 s: quantize the selected clip |
+
+While linked, the top bar shows Live's position (bar.beat) and tempo, and the status line shows the selected track with its color and **R** (armed), **S** (solo), **M** (muted).
 
 ## Chords, in detail
 

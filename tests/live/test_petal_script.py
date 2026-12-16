@@ -34,10 +34,13 @@ sys.modules["_Framework"] = fw; sys.modules["_Framework.ControlSurface"] = csm
 
 class Param:
     def __init__(s, name, lo, hi, v, q=False): s.name, s.min, s.max, s.value, s.is_quantized, s.is_enabled = name, lo, hi, v, q, True
+    def str_for_value(s, v): return ("%d Hz" % v) if s.name == "Filter Freq" else ("%.2f" % v)
 class Device:
     def __init__(s, name, ps): s.name, s.parameters = name, [Param("Device On", 0, 1, 1, True)] + ps
 class Track:
-    def __init__(s, name, dev, armable=True): s.name = name; s.view = types.SimpleNamespace(selected_device=dev); s.arm = False; s.can_be_armed = armable
+    def __init__(s, name, dev, armable=True, color=0xFF8040):
+        s.name = name; s.view = types.SimpleNamespace(selected_device=dev); s.arm = False; s.can_be_armed = armable
+        s.color, s.mute, s.solo = color, False, False
 class Scene:
     def __init__(s, name): s.name, s.fired = name, 0
     def fire(s): s.fired += 1
@@ -57,6 +60,7 @@ class Song:
         s.view = types.SimpleNamespace(selected_track=s.visible_tracks[0], selected_scene=s.scenes[0], detail_clip=None,
                                        highlighted_clip_slot=None)
         s.midi_recording_quantization = 0
+        s.tempo, s.current_song_time, s.signature_numerator = 120.0, 0.0, 4
     @property
     def scale_name(s): return s._scale
     @scale_name.setter
@@ -88,7 +92,7 @@ for live12 in (True, False):
     p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 0xF7))
     maj = mask_of((0,2,4,5,7,9,11))
     check((0xF0,0x7D,0x50,0x54,0x02,0,maj & 0x7F,maj >> 7,0xF7) in p.sent, "hello: Live's key back (C major)")
-    names = [s for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03)]
+    names = [s for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] < 7]
     check(len(names) == 7 and bytes(names[0][6:-1]) == b"Filter Freq" and bytes(names[4][6:-1]) == b"Chords"
           and bytes(names[5][6:-1]) == b"Wavetable" and bytes(names[6][6:-1]) == b"Intro", "hello: the 7 names")
     check((0xBF,102,64) in p.sent and (0xBF,105,42) in p.sent, "hello: the values (Filter Freq half way: 64; Mode 1 of 0..3: 42)")
@@ -104,8 +108,9 @@ for live12 in (True, False):
     p.receive_midi((0xBF, 105, 64 + 40)); check(mode.value == 3.0, "and stops at its last step")
     p.receive_midi((0xBF, 105, 63)); check(mode.value == 2.0, "CC 105 = 63: a step back")
     p.receive_midi((0xBF, 104, 64)); check(song.visible_tracks[0].view.selected_device.parameters[3].value == 0.0, "64: no turn, nothing changes")
-    p.sent.clear(); p.update_display(); check(p.sent == [], "the values the FM-1 set are not echoed back")
-    mode.value = 1.0; p.update_display(); check(p.sent == [], "while the FM-1 turns that knob, Live's value waits")
+    cc = lambda: [s for s in p.sent if s[0] == 0xBF]
+    p.sent.clear(); p.update_display(); check(cc() == [], "the values the FM-1 set are not echoed back")
+    mode.value = 1.0; p.update_display(); check(cc() == [], "while the FM-1 turns that knob, Live's value waits")
     p._hold = [0.0] * 4; p.update_display(); check((0xBF,105,42) in p.sent, "then it goes to the FM-1 (Mode 1: 42)")
     p.sent.clear()
     song.visible_tracks[0].view.selected_device.parameters[2].value = 1.0; p.update_display()
@@ -124,6 +129,22 @@ for live12 in (True, False):
     check(all(len(s) == 7 for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] < 4), "page 4: all four knobs empty")
     p.sent.clear(); p.handle_sysex((0xF0,0x7D,0x50,0x54,0x04,0xF7)); check((0xBF,112,3) in p.sent, "hello: Live sends its page to the FM-1")
     p.receive_midi((0xBF, 112, 0)); p.update_display()
+    # the values as Live shows them (SysEx 03, 7..10), the position and tempo (05), the track's color and flags (06)
+    song.view.selected_track = song.visible_tracks[0]; p.receive_midi((0xBF, 112, 0)); p.sent.clear(); p.update_display()
+    vt = {s[5]: bytes(s[6:-1]) for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] >= 7}
+    ff = song.visible_tracks[0].view.selected_device.parameters[1]
+    p.sent.clear(); p._vtxt_sent = [None] * 4; p.update_display()
+    vt = {s[5]: bytes(s[6:-1]) for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] >= 7}
+    dps = song.visible_tracks[0].view.selected_device.parameters
+    check(vt.get(7) == dps[1].str_for_value(dps[1].value).encode() and vt.get(8) == dps[2].str_for_value(dps[2].value).encode(),
+          "knob values as Live shows them: %r" % vt)
+    p.sent.clear(); p.update_display(); check(not any(s[:5] == (0xF0,0x7D,0x50,0x54,0x03) for s in p.sent), "no change: nothing resent")
+    song.current_song_time = 9.0; song.tempo = 98.5; p.sent.clear(); p.update_display()
+    check((0xF0,0x7D,0x50,0x54,0x05,3,0,2,985 & 0x7F,985 >> 7,0xF7) in p.sent, "position bar 3 beat 2, tempo 98.5")
+    song.current_song_time = 0.0; song.tempo = 120.0
+    t0 = song.visible_tracks[0]; t0.mute = True; t0.solo = True; p.sent.clear(); p.update_display()
+    check((0xF0,0x7D,0x50,0x54,0x06,0xFF >> 1,0x80 >> 1,0x40 >> 1,1 | 2 | 8,0xF7) in p.sent, "track color and mute, solo")
+    t0.mute = t0.solo = False; p.update_display()
     # quantize the selected clip (CC 113)
     p.msgs.clear(); p.receive_midi((0xBF, 113, 127))
     check(any("no clip" in m for m in p.msgs), "CC 113, no clip selected: said so, nothing else")
@@ -164,7 +185,7 @@ for live12 in (True, False):
     song.exclusive_arm = True; song.view.selected_track = song.visible_tracks[1]
     p.receive_midi((0xBF, 111, 127)); check(song.visible_tracks[1].arm, "CC 111: the track selected armed")
     p.sent.clear(); p.update_display()
-    check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,4) and bytes(s[6:-1]) == b"*Bass" for s in p.sent), "the FM-1 shows it armed: *Bass")
+    check(any(s[:5] == (0xF0,0x7D,0x50,0x54,0x06) and s[8] & 4 for s in p.sent), "the FM-1 told it is armed (SysEx 06, flag 4)")
     p.receive_midi((0xBF, 111, 127)); check(not song.visible_tracks[1].arm, "CC 111 again: disarmed")
     song.visible_tracks[0].arm = True; p.receive_midi((0xBF, 111, 127))
     check(song.visible_tracks[1].arm and not song.visible_tracks[0].arm, "Exclusive Arm on: arming this one disarms the other")

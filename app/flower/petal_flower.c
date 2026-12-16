@@ -43,7 +43,9 @@ static struct {
     uint32_t rnd;
     uint16_t last_tempo, bpm;
     /* the Live link (the PETAL Remote Script) */
-    char live_name[7][17];
+    char live_name[11][17];            /* 0..3 the knobs' parameters, 4 track, 5 device, 6 scene, 7..10 the values */
+    uint16_t live_bar, live_tempo10, live_tcol;   /* Live's song position (bar), tempo x 10, track color (RGB565) */
+    uint8_t live_beat, live_pos, live_tflags;     /* live_pos: a position came; live_tflags: LIVE_T_* */
     uint8_t live_val[4], live_seen, live_root, live_scale, live_page;
     uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
     uint32_t session;
@@ -555,9 +557,17 @@ int app_sysex(const uint8_t *p, uint32_t n)
             mark_dirty();
             say("KEY FROM LIVE", found >= 0 ? CF_SCALES[found].name : "SCALE NOT IN PETAL");
         }
-    } else if (p[3] == 0x03 && n >= 5 && p[4] < 7u) {
-        uint32_t i, k = 0;
-        for (i = 5; i < n && k < 16u; i++)
+    } else if (p[3] == 0x05 && n >= 9) {          /* Live's position: bar (14 bit), beat, tempo x 10 (14 bit) */
+        pc.live_bar = (uint16_t)(p[4] | p[5] << 7);
+        pc.live_beat = p[6];
+        pc.live_tempo10 = (uint16_t)(p[7] | p[8] << 7);
+        pc.live_pos = 1;
+    } else if (p[3] == 0x06 && n >= 8) {          /* Live's selected track: color (7 bit r g b), flags */
+        pc.live_tcol = (uint16_t)((p[4] >> 2) << 11 | (p[5] >> 1) << 5 | (p[6] >> 2));
+        pc.live_tflags = p[7];
+    } else if (p[3] == 0x03 && n >= 5 && p[4] < 11u) {
+        uint32_t i, k = 0, max = p[4] >= 7u ? 10u : 16u;   /* (a value: the knob row's width) */
+        for (i = 5; i < n && k < max; i++)
             if (p[i] >= 0x20u && p[i] < 0x7Fu) pc.live_name[p[4]][k++] = (char)p[i];
         pc.live_name[p[4]][k] = 0;
     }

@@ -258,6 +258,14 @@ expect_no_out USB FA 00 00
 expect playing 0
 wait 30
 shot live-bank.png
+# Live's display: the knob's value as Live shows it, the song position and tempo, the track's color, R S M
+sysex F0 7D 50 54 03 07 31 2E 32 20 6B 48 7A F7
+sysex F0 7D 50 54 05 0C 00 03 35 09 F7
+sysex F0 7D 50 54 06 7F 20 10 0D F7
+sysex F0 7D 50 54 03 04 42 61 73 73 F7
+wait 2000
+expect live_vlen0 7
+shot live-display.png
 # the key changed here goes to Live: E (root 4), dorian
 tap SEL
 spin K1 1

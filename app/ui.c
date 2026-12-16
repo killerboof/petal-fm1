@@ -49,24 +49,72 @@ static const uint8_t BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 /* PETAL's screen colours, "Night Bloom": a deep plum ground, petal pink for what is played, mint for controllers
  * and connections (_T: their tints; K_COOL_D: mint for type). Every text colour is 4.5:1 or more on what it sits on
  * (WCAG); K_ON_HOT is the ink on petal pink, K_HOLD the deeper pink of a held white key and the scale's root dot */
-#define K_BG RGB(27, 20, 36)
-#define K_PANEL RGB(42, 31, 54)
-#define K_LINE RGB(64, 49, 78)
-#define K_DIM RGB(166, 150, 186)
-#define K_TEXT RGB(246, 236, 244)
-#define K_WHITE RGB(255, 255, 255)
-#define K_HOT RGB(255, 138, 176)
-#define K_ON_HOT RGB(43, 16, 32)
-#define K_HOT_T RGB(74, 36, 60)
-#define K_COOL RGB(150, 226, 200)
-#define K_COOL_T RGB(31, 58, 56)
-#define K_COOL_D RGB(126, 214, 184)
-#define K_KEYW RGB(236, 226, 236)
-#define K_KEYB RGB(36, 26, 46)
-#define K_HOLD RGB(176, 34, 104)
+/* the themes (GLO, page 3, KNOB 2): Graphite (the default), DAW-style greys and light, Midnight, and Petal's own plum and pink; every text colour 4.5:1 or more (WCAG) */
+typedef struct { uint16_t bg, panel, line, dim, text, white, hot, on_hot, hot_t, cool, cool_t, cool_d, keyw, keyb, hold, beat, mute; } theme_t;
+#define NTHEMES 5
+static const char *const THEME_NAME[NTHEMES] = {"Graphite", "Slate", "Paper", "Midnight", "Petal"};
+static const theme_t THEMES[NTHEMES] = {
+    {RGB(30, 31, 33), RGB(43, 45, 48), RGB(60, 63, 67), RGB(162, 167, 173), RGB(236, 237, 238), RGB(255, 255, 255), RGB(255, 154, 69), RGB(42, 21, 5), RGB(74, 45, 23), RGB(127, 198, 238), RGB(28, 50, 65), RGB(114, 188, 230), RGB(220, 222, 224), RGB(43, 45, 48), RGB(201, 96, 31), RGB(62, 56, 51), RGB(124, 129, 135)},   /* Graphite */
+    {RGB(58, 60, 63), RGB(70, 73, 76), RGB(87, 90, 94), RGB(195, 198, 202), RGB(244, 245, 246), RGB(255, 255, 255), RGB(255, 177, 92), RGB(44, 26, 6), RGB(90, 68, 48), RGB(154, 215, 242), RGB(47, 70, 81), RGB(154, 215, 242), RGB(228, 230, 232), RGB(46, 48, 51), RGB(210, 114, 37), RGB(79, 75, 71), RGB(142, 146, 151)},   /* Slate */
+    {RGB(200, 202, 205), RGB(217, 219, 221), RGB(168, 171, 175), RGB(67, 71, 76), RGB(18, 19, 21), RGB(255, 255, 255), RGB(138, 50, 5), RGB(255, 255, 255), RGB(233, 207, 190), RGB(26, 79, 120), RGB(179, 199, 214), RGB(28, 85, 126), RGB(243, 244, 245), RGB(154, 157, 161), RGB(154, 58, 10), RGB(180, 172, 165), RGB(110, 114, 119)},   /* Paper */
+    {RGB(18, 23, 34), RGB(27, 34, 49), RGB(43, 53, 73), RGB(147, 161, 185), RGB(231, 237, 246), RGB(255, 255, 255), RGB(255, 197, 77), RGB(42, 30, 4), RGB(63, 52, 24), RGB(106, 214, 169), RGB(22, 51, 39), RGB(92, 199, 154), RGB(221, 228, 239), RGB(27, 34, 49), RGB(201, 138, 20), RGB(40, 49, 69), RGB(111, 124, 147)},   /* Midnight */
+    {RGB(27, 20, 36), RGB(42, 31, 54), RGB(64, 49, 78), RGB(166, 150, 186), RGB(246, 236, 244), RGB(255, 255, 255), RGB(255, 138, 176), RGB(43, 16, 32), RGB(74, 36, 60), RGB(150, 226, 200), RGB(31, 58, 56), RGB(126, 214, 184), RGB(236, 226, 236), RGB(36, 26, 46), RGB(176, 34, 104), RGB(96, 52, 84), RGB(140, 124, 160)},   /* Petal */
+};
+static const theme_t *theme_now(void) { return &THEMES[proj.theme < NTHEMES ? proj.theme : 0]; }
+#define K_BG (theme_now()->bg)
+#define K_PANEL (theme_now()->panel)
+#define K_LINE (theme_now()->line)
+#define K_DIM (theme_now()->dim)
+#define K_TEXT (theme_now()->text)
+#define K_WHITE (theme_now()->white)
+#define K_HOT (theme_now()->hot)
+#define K_ON_HOT (theme_now()->on_hot)
+#define K_HOT_T (theme_now()->hot_t)
+#define K_COOL (theme_now()->cool)
+#define K_COOL_T (theme_now()->cool_t)
+#define K_COOL_D (theme_now()->cool_d)
+#define K_KEYW (theme_now()->keyw)
+#define K_KEYB (theme_now()->keyb)
+#define K_HOLD (theme_now()->hold)
 #define K_STEP K_LINE                    /* the sequencer: an empty step, sunk into the ground */
-#define K_BEAT RGB(96, 52, 84)           /* an empty step on the beat */
-#define K_MUTE RGB(140, 124, 160)        /* a step on, on a muted track */
+#define K_BEAT (theme_now()->beat)              /* an empty step on the beat */
+#define K_MUTE (theme_now()->mute)              /* a step on, on a muted track */
+#include "logo_mask.h"
+/* the start screen: PETAL's mark (four petals, one in the theme's accent), the name, the tagline */
+static void petal_mark(int32_t x0, int32_t y0, uint16_t ink, uint16_t acc)
+{
+    int q, y, x;
+    for (q = 0; q < 4; q++) {                    /* 0 top left, 1 top right (the accent), 2 bottom left, 3 bottom right */
+        int fx = q & 1, fy = q >> 1;
+        int32_t ox = x0 + fx * (LOGO_N + 4), oy = y0 + fy * (LOGO_N + 4);
+        for (y = 0; y < LOGO_N; y++) {
+            uint32_t r = LOGO_PETAL[fx != fy ? LOGO_N - 1 - y : y];   /* (the other diagonal: a petal mirrored) */
+            int32_t yy = oy + (fy && fx == fy ? y : y);
+            for (x = 0; x < LOGO_N; ) {
+                int on = (int)(r >> x & 1u), x1 = x;
+                while (x1 < LOGO_N && (int)(r >> x1 & 1u) == on)
+                    x1++;
+                if (on)
+                    cv_rect(ox + x, yy, x1 - x, 1, q == 1 ? acc : ink);
+                x = x1;
+            }
+        }
+    }
+}
+void ui_splash(void)
+{
+    int32_t w;
+    lcd_fill(0, 0, 240, 240, K_BG);
+    cv_begin(240, 2 * LOGO_N + 4, K_BG);
+    petal_mark(120 - LOGO_N - 2, 0, K_TEXT, K_HOT);
+    cv_blit(0, 56);
+    cv_begin(240, 64, K_BG);
+    w = text_w(&FONT_L, APP_NAME);
+    cv_text((240 - w) / 2, 0, &FONT_L, APP_NAME, K_TEXT);
+    w = text_w(&FONT_S, APP_TAGLINE);
+    cv_text((240 - w) / 2, 44, &FONT_S, APP_TAGLINE, K_DIM);
+    cv_blit(0, 124);
+}
 
 enum { KM_NONE, KM_NOTES, KM_ARP, KM_PETAL };   /* what a held key did: sent notes, gave them to the arpeggiator,
                                                  * or is one of PETAL's held degrees / types (pt below) */
@@ -445,7 +493,7 @@ enum { K_VAL0, K_VAL1, K_VAL2, K_VAL3, K_CC0, K_CC1, K_CC2, K_CC3, K_ROOT, K_SCA
        K_TEMPO, K_TOUCH, K_CURVE, K_ATM, K_ATS, K_DEV, K_BT,
        K_LAYOUT, K_OCT, K_GATE, K_CHCH, K_BASS, K_BASSCH, K_LOCK,
        K_KEYMODE, K_CKEYS, K_VSTYLE, K_VROT, K_PSTYLE, K_BOCT, K_SECRET, K_NAMES, K_PRATE, K_PK3,
-       K_RAWCH, K_TIGHT, K_LINK, K_SWING, K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3, K_LV0, K_LV1, K_LV2, K_LV3, K_NONE };
+       K_RAWCH, K_TIGHT, K_LINK, K_SWING, K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3, K_LV0, K_LV1, K_LV2, K_LV3, K_THEME, K_NONE };
 static const uint8_t VIEW_KNOB[NVIEWS][4] = {
     {K_VAL0, K_VAL1, K_VAL2, K_VAL3},
     {K_ROOT, K_SCALE, K_LAYOUT, K_KEYMODE},     /* Keys: key, scale, algorithm, Quantize; SELECT: the next page */
@@ -456,8 +504,8 @@ static const uint8_t VIEW_KNOB[NVIEWS][4] = {
 };
 static const uint8_t TOUCH_KNOB[4] = {K_TOUCH, K_CURVE, K_ATM, K_ATS};   /* Setup's second page */
 /* Setup's third page (FM1B_BLE): a Bluetooth MIDI device (FM1B_BLE_CENTRAL), and Bluetooth on or off */
-static const uint8_t BT_KNOB[4] = {FM1B_BLE_CENTRAL ? K_DEV : K_NONE, K_NONE, K_NONE, K_BT};
-#define SETUP_PAGES (FM1B_BLE ? 3 : 2)
+static const uint8_t BT_KNOB[4] = {FM1B_BLE_CENTRAL ? K_DEV : K_NONE, K_THEME, K_NONE, FM1B_BLE ? K_BT : K_NONE};
+#define SETUP_PAGES 3                    /* (the third: Bluetooth where the build has it, and the Theme) */
 /* Bluetooth in a word, for the ports, Setup and a screen reader: "off" (by the player), "stopped" (after a crash:
  * SAVE starts it), "starting", "failed", "connected" (a computer, or a device), "ready" */
 static int bt_stopped(void) { return FM1B_BLE && !proj.ble_off && plat_ble_state() == BLE_OFF; }
@@ -569,6 +617,7 @@ static int knob_get(int k)
     case K_ATS: return proj.at_sens;
     case K_DEV: return btdev_pick();
     case K_BT: return !proj.ble_off;
+    case K_THEME: return proj.theme < NTHEMES ? proj.theme : 0;
     default: return 0;
     }
 }
@@ -589,6 +638,7 @@ static void knob_range(int k, int *lo, int *hi)
     case K_SWING: *hi = 3; break;
     case K_DVEL0: case K_DVEL1: case K_DVEL2: case K_DVEL3: *lo = 1; *hi = 127; break;
     case K_LV0: case K_LV1: case K_LV2: case K_LV3: *hi = 127; break;
+    case K_THEME: *hi = NTHEMES - 1; break;
     case K_KEYMODE: *hi = 2; break;
     case K_CKEYS: *hi = CF_NTYPES - 1; break;
     case K_PSTYLE: *hi = CF_NADDS - 1; break;
@@ -630,7 +680,7 @@ static void knob_name(int k, char *b)
                                     "Quantize", "Type", "Voicing", "Inversion", "Adds", "Bass oct",
                                     "Bass note", "Btn octave", "Rate", "Octaves", "Keys ch", "Rec tight", "Live link",
                                     "Swing", "Kick vel", "Snare vel", "Hat vel", "Tom vel", "Live 1", "Live 2", "Live 3",
-                                    "Live 4"};
+                                    "Live 4", "Theme"};
     if (k <= K_VAL3)
         put_u(put_s(b, "CC "), proj.cc[proj.bank][k - K_VAL0]);
     else if (k <= K_CC3)
@@ -689,6 +739,7 @@ static void knob_text(int k, char *b)
     case K_GLOW: put_s(b, GLOW_NAME[v]); break;
     case K_TOUCH: put_s(b, v ? "Keys" : "Fixed"); break;
     case K_BT: put_s(b, v ? "On" : "Off"); break;
+    case K_THEME: put_s(b, THEME_NAME[v]); break;
     case K_DEV:
         if (btdev_busy())
             put_s(b, btdev_name());      /* the one connected, or being connected */
@@ -697,6 +748,12 @@ static void knob_text(int k, char *b)
         b[10] = 0;                       /* (the knob row's width) */
         break;
     case K_ATM: put_s(b, AT_NAME[v]); break;
+    case K_LV0: case K_LV1: case K_LV2: case K_LV3:   /* Live's own text for the value ("1.2 kHz"), else 0..127 */
+        if (pc.live_name[7 + k - K_LV0][0])
+            put_s(b, pc.live_name[7 + k - K_LV0]);
+        else
+            put_u(b, (uint32_t)v);
+        break;
     case K_CURVE: case K_ATS: case K_OCT: case K_NAMES: case K_BOCT:
         if (v > 0)
             put_u(put_s(b, "+"), (uint32_t)v);
@@ -834,6 +891,11 @@ static void knob_set(int k, int v)
         case K_CURVE: proj.vel_curve = (int8_t)v; touch_apply(); break;
         case K_ATS: proj.at_sens = (int8_t)v; break;
         case K_DEV: btdev_choose(v); return;      /* (a choice, not a setting) */
+        case K_THEME:                    /* the screen's colours: every band drawn again */
+            proj.theme = (uint8_t)v;
+            memset(ui.sig, 0xA5, sizeof ui.sig);
+            lcd_fill(0, 0, 240, 240, K_BG);
+            break;
         case K_BT:
             proj.ble_off = (uint8_t)!v;
             plat_ble_enable(v);
@@ -1405,6 +1467,7 @@ static int lit(int p, int out) { return plat_midi_ago(p, out) < FLASH_MS; }
 
 /* the top bar (X0X's): the page's name, on Play the knob bank in a chip; the channel in the middle;
  * Bluetooth, the tempo and the play triangle on the right, a dot while unsaved. A message takes the bar. */
+static int live_pos(void) { return proj.live_link && pc.live_seen && pc.live_pos; }   /* Live's position to show */
 static void draw_header(void)
 {
     char t[24];
@@ -1418,6 +1481,8 @@ static void draw_header(void)
         h = hash(hash_s(hash_s(h, ui.msg[0]), ui.msg[1]), ui.msg_until);
     if (bs == BLE_STARTING)
         h = hash(h, ui.frame / 8u);
+    if (live_pos())
+        h = hash(hash(h, (uint32_t)pc.live_bar << 8 | pc.live_beat), pc.live_tempo10);
     if (h == ui.sig[0])
         return;
     ui.sig[0] = h;
@@ -1436,16 +1501,23 @@ static void draw_header(void)
         char b[2] = {(char)('A' + proj.bank), 0};
         int32_t w = text_w(&FONT_B, b) + 10;
         cv_round(x, 1, w, 17, 4, K_COOL);
-        cv_text(x + 5, vc(&FONT_B, 1, 17), &FONT_B, b, K_TEXT);
+        cv_text(x + 5, vc(&FONT_B, 1, 17), &FONT_B, b, K_BG);   /* (the ground's colour: 4.5:1 on every theme's chip) */
     }
-    put_u(put_s(t, "CH "), proj.chan + 1u);
-    text_c(132, vc(&FONT_B, 1, 17), &FONT_B, t, K_TEXT);
-    if (proj.clock == CLK_EXT)
+    if (!live_pos()) {                           /* (linked to Live: its position and tempo take the room) */
+        put_u(put_s(t, "CH "), proj.chan + 1u);
+        text_c(132, vc(&FONT_B, 1, 17), &FONT_B, t, K_TEXT);
+    }
+    if (live_pos()) {                            /* Live linked: its bar.beat and tempo */
+        char *e = put_u(put_s(put_u(t, pc.live_bar), "."), pc.live_beat);
+        e = put_u(put_s(e, "   "), pc.live_tempo10 / 10u);
+        if (pc.live_tempo10 % 10u)               /* (a whole tempo without its ".0") */
+            put_u(put_s(e, "."), pc.live_tempo10 % 10u);
+    } else if (proj.clock == CLK_EXT)
         put_s(t, "EXT");
     else
         put_u(t, proj.tempo);
     x = 212 - text_w(&FONT_S, t);
-    cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, t, proj.clock == CLK_EXT ? K_COOL_D : ui.playing ? K_TEXT : K_DIM);
+    cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, t, live_pos() ? K_TEXT : proj.clock == CLK_EXT ? K_COOL_D : ui.playing ? K_TEXT : K_DIM);
     play_icon(217, 4, ui.playing ? (beat ? K_HOT : K_TEXT) : K_LINE);
     if (ui.dirty)
         dot(233, 9, 1, K_DIM);
@@ -1455,7 +1527,7 @@ static void draw_header(void)
         int32_t w = text_w(&FONT_XS, "BLE") + 8;
         x -= w + 6;
         cv_round(x, 3, w, 14, 4, c);
-        cv_text(x + 4, vc(&FONT_XS, 3, 14), &FONT_XS, "BLE", bs == BLE_FAILED ? K_HOT : K_TEXT);
+        cv_text(x + 4, vc(&FONT_XS, 3, 14), &FONT_XS, "BLE", bs == BLE_FAILED ? K_HOT : c == K_COOL ? K_BG : K_TEXT);
     }
     cv_blit(0, 0);
 }
@@ -1874,8 +1946,21 @@ static void draw_setup(void)                     /* the settings below; what the
 {
     char t[40], *b;
     int32_t y = 24;
-    if (ui.setup_pg == 2) {
+    if (ui.setup_pg == 2 && FM1B_BLE) {
         draw_bt();
+        return;
+    }
+    if (ui.setup_pg == 2) {                      /* (a build without Bluetooth: the page is the screen's) */
+        static const char *const SW[5] = {"Text", "Played", "Live", "Keys", "Ground"};
+        uint16_t c[5];
+        int i;
+        c[0] = K_TEXT; c[1] = K_HOT; c[2] = K_COOL; c[3] = K_KEYW; c[4] = K_PANEL;
+        cv_text(10, 2, &FONT_S, "Screen", K_TEXT);
+        cv_text(10, 26, &FONT_XS, "KNOB 2: the theme.", K_DIM);
+        for (i = 0; i < 5; i++) {
+            cv_round(10 + i * 45, 46, 38, 18, 4, c[i]);
+            text_c(29 + i * 45, 70, &FONT_XS, SW[i], K_DIM);
+        }
         return;
     }
     if (ui.setup_pg) {
@@ -1985,7 +2070,7 @@ static void draw_main(void)
         h = hash(h, (uint32_t)ui.mpage | (uint32_t)ui.live_bank << 2 | (uint32_t)proj.live_link << 3 | (uint32_t)pc.live_seen << 4 |
                         (uint32_t)proj.raw_ch << 14 | (uint32_t)proj.rec_tight << 19 | (uint32_t)proj.swing << 20 |
                         (uint32_t)pc.held_mod << 22 | (uint32_t)pc.live_page << 24);
-        for (j = 0; j < 7; j++)
+        for (j = 0; j < 11; j++)
             h = hash_s(h, pc.live_name[j]);
         for (j = 0; j < 4; j++)
             h = hash(h, (uint32_t)pc.live_val[j] | (uint32_t)proj.drum_vel[j] << 8);
@@ -2064,7 +2149,7 @@ static void draw_status(void)
                                                  ui.sustain << 12 | ui.sus_lock << 16 | proj.arp_on << 13 | proj.arp_latch << 14 |
                                                  (uint32_t)(eng_mod_val() != 0) << 15),
                            (uint32_t)proj.chan << 12), ui.view);
-    h = hash_s(h, pc.live_name[4]);              /* (Live's track, at the right of the status line) */
+    h = hash(hash_s(h, pc.live_name[4]), (uint32_t)pc.live_tcol | (uint32_t)pc.live_tflags << 16);   /* (Live's track) */
     if (h == ui.sig[3])
         return;
     ui.sig[3] = h;
@@ -2083,10 +2168,24 @@ static void draw_status(void)
         x += tag(x, 0, ui.sus_lock ? "SUS LOCK" : "SUSTAIN", K_HOT_T, K_HOT) + 4;
     if (eng_mod_val())
         tag(x, 0, "MOD", K_HOT_T, K_HOT);
-    if (pc.live_name[4][0]) {                    /* Live's selected track (PRESETS steps through them) */
-        put_s(t, pc.live_name[4]);
+    if (pc.live_name[4][0]) {                    /* Live's selected track: its color, name, and R S M (arm, solo, mute) */
+        static const char *const BADGE[3] = {"R", "S", "M"};
+        static const uint8_t BIT[3] = {LIVE_T_ARM, LIVE_T_SOLO, LIVE_T_MUTE};
+        int i;
+        put_s(t, pc.live_name[4][0] == '*' ? pc.live_name[4] + 1 : pc.live_name[4]);   /* (an older script's armed '*') */
         t[12] = 0;
-        text_r(236, vc(&FONT_XS, 0, 15), &FONT_XS, t, K_TEXT);
+        x = 236 - text_w(&FONT_XS, t);
+        text_r(236, vc(&FONT_XS, 0, 15), &FONT_XS, t, pc.live_tflags & LIVE_T_MUTE ? K_DIM : K_TEXT);
+        if (pc.live_tflags & LIVE_T_COLOR) {
+            x -= 7;
+            cv_round(x, 2, 4, 12, 2, pc.live_tcol);
+        }
+        for (i = 0; i < 3; i++)
+            if (pc.live_tflags & BIT[i]) {
+                int32_t w = text_w(&FONT_XS, BADGE[i]) + 10;
+                x -= w + 3;
+                tag(x, 0, BADGE[i], i == 0 ? K_HOT : i == 1 ? K_COOL_T : K_LINE, i == 0 ? K_ON_HOT : i == 1 ? K_COOL_D : K_TEXT);
+            }
     }
     cv_blit(0, STAT_Y);
 }
@@ -2117,7 +2216,7 @@ static void knob_tag(char *t, int *dots, int *cur)
         *cur = ui.track;
     } else if (ui.view == V_SETUP) {
         if (ui.setup_pg == 2)
-            put_s(t, "BLUETOOTH");
+            put_s(t, FM1B_BLE ? "BLUETOOTH, SCREEN" : "SCREEN");
         else if (ui.setup_pg)
             put_s(t, "TOUCH");
         *dots = SETUP_PAGES;
@@ -2177,7 +2276,7 @@ static void footer_text(const char **a, const char **b, const char **c)
 static int knob_switch(int k)                    /* a few named positions: pips, not an arc */
 {
     return k == K_ARP || k == K_LAYOUT || k == K_BASS || k == K_LOCK || k == K_TIGHT || k == K_CLOCK || k == K_GLOW || k == K_AOCT ||
-           k == K_TOUCH || k == K_ATM || k == K_BT;
+           k == K_TOUCH || k == K_ATM || k == K_BT || k == K_THEME;
 }
 
 static void draw_knobs(void)
@@ -2188,7 +2287,10 @@ static void draw_knobs(void)
     char t[32];
     for (i = 0; i < 4; i++)
         h = hash(hash(h, (uint32_t)knob_get(view_knob((int)i))), proj.cc[proj.bank][i]);
-    h = hash(hash(h, (uint32_t)now_touch), (uint32_t)plat_ble_state() | proj.scale << 4);
+    if (ui.view == V_PLAY && ui.live_bank)       /* Live's names and value texts change without the values */
+        for (i = 0; i < 4; i++)
+            h = hash_s(hash_s(h, pc.live_name[i]), pc.live_name[7 + i]);
+    h = hash(hash(h, (uint32_t)now_touch), (uint32_t)plat_ble_state() | proj.scale << 4 | (uint32_t)pc.live_page << 8);
     if (ui.view == V_SETUP && ui.setup_pg == 2)   /* the Device knob names what the scan finds */
         h = hash(h, (uint32_t)plat_ble_device() | (uint32_t)btdev_count() << 4 | (uint32_t)view_knob(0) << 8);
     if (h == ui.sig[2])
@@ -2420,8 +2522,8 @@ static void sp_track(void)                       /* "Track Chords": Live's track
     const char *n = pc.live_name[4];
     sp_n = 0;
     sp_cat("Track ");
-    sp_cat(n[0] == '*' ? n + 1 : n);                /* ("*Bass": armed, the Remote Script's mark) */
-    if (n[0] == '*')
+    sp_cat(n[0] == '*' ? n + 1 : n);                /* ("*Bass": armed, an older Remote Script's mark) */
+    if (n[0] == '*' || (pc.live_tflags & LIVE_T_ARM))
         sp_cat(", armed");
 }
 static void sp_channel(void)
@@ -2610,7 +2712,7 @@ static void sp_snap(void)
     for (i = 0; i < 4; i++)
         sp.val[i] = (int16_t)(view_knob(i) == K_NONE ? 0 : knob_get(view_knob(i)));
     sp.chan = proj.chan;
-    sp.track = hash_s(2166136261u, pc.live_name[4]);
+    sp.track = hash(hash_s(2166136261u, pc.live_name[4]), pc.live_tflags & LIVE_T_ARM);
     sp.playing = ui.playing;
     sp.sus_lock = ui.sus_lock;
     sp.ble = (uint8_t)plat_ble_connected();
@@ -2671,7 +2773,7 @@ static void speak(void)
         ann_later(sp_buf, ANN_NOW, 120u, now);
         return;
     }
-    if (hash_s(2166136261u, pc.live_name[4]) != sp.track && pc.live_name[4][0]) {   /* PRESETS: Live's track */
+    if (hash(hash_s(2166136261u, pc.live_name[4]), pc.live_tflags & LIVE_T_ARM) != sp.track && pc.live_name[4][0]) {   /* PRESETS: Live's track */
         sp_snap();
         sp_track();
         ann_later(sp_buf, ANN_NOW, 120u, now);

@@ -39,6 +39,10 @@ void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH
 #define LIVE_CC_PAGE 112u                /* the Live bank's page 0..3 (the device's parameters 1-4, 5-8, 9-12, 13-16):
                                           * both ways, the FM-1 turning it, Live answering on hello and a new device */
 #define LIVE_PAGES 4u
+#define LIVE_T_MUTE 1u                   /* Live's selected track (SysEx 06's flags): muted, soloed, armed, has a color */
+#define LIVE_T_SOLO 2u
+#define LIVE_T_ARM 4u
+#define LIVE_T_COLOR 8u
 #define LIVE_CC_QUANT 113u               /* 127: quantize the clip selected in Live (to Live's Record Quantization, 1/16 if off) */
 uint16_t engine_ext_bpm(void);           /* the tempo of the MIDI clock heard (0: none for 1 s) */
 void pc_transport(int start);            /* MIDI Start / Stop, or PLAY: the chord engine's grid */
@@ -97,7 +101,8 @@ typedef struct {
     uint8_t live_link;                   /* the PETAL Remote Script: key and scale sync, the Live knob bank */
     uint8_t swing;                       /* the drums' off-beat 16ths: 0 straight, 1..3 (58, 67, 75 %) */
     uint8_t drum_vel[NTRACKS];           /* each drum track's velocity 1..127 */
-    uint8_t rsv[9];                      /* room to grow */
+    uint8_t theme;                       /* PETAL 0.6: the screen's colours (ui.c THEMES; 0 Graphite) */
+    uint8_t rsv[8];                      /* room to grow */
 } project_t;
 
 extern project_t proj;
@@ -122,6 +127,7 @@ void engine_mod(int up);                 /* LFO: the mod wheel up (held) or down
 void engine_panic(void);                 /* every note the engine has on, off */
 
 void ui_init(void);
+void ui_splash(void);                    /* the start screen (app_splash) */
 void ui_frame(void);
 void ui_input_only(void);
 int ui_dirty(void);

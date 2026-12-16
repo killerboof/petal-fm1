@@ -18,19 +18,21 @@
 
 ---
 
-PETAL turns a pocket keyboard into a Live controller. Start, stop and record from its buttons. Tweak the selected device from its knobs. Step through tracks, launch scenes, and keep your key and tempo in sync, with chords, bass and drums on their own MIDI channels.
+PETAL turns a pocket keyboard into a Live controller. Start, stop and record from its buttons. Tweak the selected device from its knobs. Step through tracks, launch scenes, quantize clips, and keep your key and tempo in sync, with chords, bass and drums on their own MIDI channels.
 
 - **Transport.** PLAY and REC run Live from any page; REC arms a track for you, or on the LIVE bank arms the track you picked.
-- **Devices.** Four knobs follow the selected device, with its parameter names on the FM-1's screen.
-- **Session.** Pick tracks and scenes and launch them without touching the mouse.
+- **Devices.** Four knobs and four pages reach the selected device's first 16 parameters, with names and values as Live shows them ("1.2 kHz", "-6.0 dB").
+- **Session.** Step through tracks, launch the selected scene, and quantize the selected clip without touching the mouse.
+- **On screen.** Live's song position and tempo, and the selected track's color with its arm, solo and mute state.
 - **In sync.** Key and scale follow Live 12 both ways; tempo and start follow Live's sync.
 - **Three parts.** Chords, a bass line and drums, each on its own channel and track.
+- **Themes.** Graphite, Slate, Paper, Midnight and Petal.
 
 ## Quick start
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.5.2.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
+**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.6.0.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
 
 **2. Add the Remote Script.** On this page press **Code**, then **Download ZIP**, and unzip it. Quit Live, then in Terminal:
 
@@ -116,6 +118,10 @@ Tap **SEL** once more for each button's **voicing** (Close, Drop 2, Drop 3, Drop
     <td align="center"><img src="docs/images/screen-live-link.png" alt="Ableton Live page" width="200"><br><sub><b>Live link</b></sub></td>
   </tr>
 </table>
+
+**Themes.** **GLO**, turn **SELECT** to the third page, then **KNOB 2**: Graphite (the default), Slate, Paper (light), Midnight or Petal. Every theme keeps text at a contrast of 4.5:1 or more.
+
+<p align="center"><img src="docs/images/themes.png" alt="The five themes: Graphite, Slate, Paper, Midnight, Petal" width="100%"></p>
 
 ## Troubleshooting
 
