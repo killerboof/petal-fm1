@@ -41,6 +41,8 @@
 
 On the Play page: **SELECT** steps the knob banks A to D; **FX** tap switches to the Live tab (LIVE, MIX, SESSION) and back; **FX hold** + a knob sets that knob's CC. Each bank's four knobs send CCs you can MIDI-map in Live; MASTER sends volume (CC 7).
 
+On the SEQ page the white keys set steps. Black keys 1-4 pick a track, 5-8 mute one, **9** mutes all (again: all back), **10** clears every track (press again straight after to undo, within 4 s), **11** makes a new pattern on all four tracks (press again for another).
+
 ## The LIVE knob bank
 
 Tap **FX** on the Play page (Live link on) for the Live tab; tap FX again for the banks. SELECT moves within the tab:

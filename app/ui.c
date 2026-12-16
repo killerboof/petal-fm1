@@ -21,7 +21,8 @@
  * converter) at the digital contact with the PA10 probe's velocity; aftertouch per note or the channel's.
  *
  * On the Sequencer page the keys edit instead of playing: white keys the selected track's 16 steps,
- * black keys 1-4 select a track, 5-8 mute one.
+ * black keys 1-4 select a track, 5-8 mute one, 9 mutes all (or unmutes all), 10 clears every track (pressed
+ * again straight after: the patterns back), 11 makes a new pattern on every track.
  *
  * Out: everything played goes to USB and Bluetooth. Thru: USB in -> Bluetooth, Bluetooth in -> USB,
  * the TRS jack in -> USB and Bluetooth. The USB-only build (FM1B_BLE 0) shows no Bluetooth. */
@@ -138,6 +139,10 @@ static struct {
     uint32_t lfo_t;
     uint8_t last_vel;                  /* the last note's velocity from the keys (Touch shows it) */
     uint8_t track;                     /* the sequencer track the Sequencer page edits */
+    uint8_t undo_ok;                   /* PETAL 0.8.6: CLEAR pressed again straight after: these patterns back */
+    uint32_t undo_t, gen_rnd;
+    uint16_t undo_pat[NTRACKS];
+    uint8_t undo_hits[NTRACKS];
     uint32_t btn, keys;
     uint32_t enc_t[NE];
     uint8_t kmode[NKEYS], knotes[NKEYS][3], kn[NKEYS];   /* per held key: how, which notes */
@@ -1191,10 +1196,107 @@ static void button_up(int b)
     }
 }
 
+/* PETAL 0.8.6: a new pattern for a track (GENERATE): a groove by the track's place (1 kick, 2 snare, 3 hats,
+ * 4 percussion, as the default drums), varied each press; a track of other than 16 steps: Euclidean */
+#define UNDO_MS 4000u
+static uint32_t gen_rand(void)
+{
+    if (!ui.gen_rnd)
+        ui.gen_rnd = plat_ms() * 2654435761u ^ ui.frame ^ 0x9E3779B9u;
+    ui.gen_rnd ^= ui.gen_rnd << 13;
+    ui.gen_rnd ^= ui.gen_rnd >> 17;
+    ui.gen_rnd ^= ui.gen_rnd << 5;
+    return ui.gen_rnd;
+}
+static uint16_t gen_pattern(int t, int steps)
+{
+    static const uint8_t KICK_X[] = {6, 10, 14, 3, 11, 7, 13};
+    static const uint8_t GHOST[] = {7, 9, 15, 14, 2};
+    uint16_t p = 0;
+    int i, n;
+    if (steps != 16) {
+        n = 2 + (int)(gen_rand() % (uint32_t)(steps / 3 > 1 ? steps / 3 : 1));
+        return euclid(steps, n > steps ? steps : n, (int)(gen_rand() % (uint32_t)steps));
+    }
+    switch (t) {
+    case 0:                                      /* kick: 1 and 3, and one to three more */
+        p = 1u << 0 | 1u << 8;
+        for (n = 1 + (int)(gen_rand() % 3u), i = 0; i < n; i++)
+            p |= (uint16_t)(1u << KICK_X[gen_rand() % sizeof KICK_X]);
+        break;
+    case 1:                                      /* snare: the backbeat, sometimes a ghost */
+        p = 1u << 4 | 1u << 12;
+        if (gen_rand() % 10u < 4u)
+            p |= (uint16_t)(1u << GHOST[gen_rand() % sizeof GHOST]);
+        break;
+    case 2:                                      /* hats: eighths, some sixteenths, now and then one left out */
+        for (i = 0; i < 16; i += 2)
+            p |= (uint16_t)(1u << i);
+        for (n = (int)(gen_rand() % 4u), i = 0; i < n; i++)
+            p |= (uint16_t)(1u << (1 + 2 * (gen_rand() % 8u)));
+        if (gen_rand() % 10u < 3u)
+            p &= (uint16_t)~(1u << (2 + 4 * (gen_rand() % 4u)));
+        break;
+    default:                                     /* percussion: Euclidean, 3 to 5 hits, turned anywhere */
+        p = euclid(16, 3 + (int)(gen_rand() % 3u), (int)(gen_rand() % 16u));
+        break;
+    }
+    return p;
+}
+static int popcount16(uint16_t v)
+{
+    int n = 0;
+    for (; v; v &= (uint16_t)(v - 1u))
+        n++;
+    return n;
+}
+static void seq_all(int b)                       /* black keys 9-11: every track at once */
+{
+    int t, any = 0;
+    if (b == 8) {                                /* MUTE ALL: all muted, or (all already) all back */
+        for (t = 0; t < NTRACKS; t++)
+            any |= !proj.trk[t].mute;
+        for (t = 0; t < NTRACKS; t++)
+            proj.trk[t].mute = (uint8_t)any;
+        say(any ? "ALL MUTED" : "ALL UNMUTED", "");
+    } else if (b == 9) {
+        if (ui.undo_ok && plat_ms() - ui.undo_t < UNDO_MS) {   /* again, straight after: the patterns back */
+            for (t = 0; t < NTRACKS; t++) {
+                proj.trk[t].pat = ui.undo_pat[t];
+                proj.trk[t].hits = ui.undo_hits[t];
+            }
+            ui.undo_ok = 0;
+            say("UNDO CLEAR", "PATTERNS BACK");
+        } else {
+            for (t = 0; t < NTRACKS; t++) {
+                ui.undo_pat[t] = proj.trk[t].pat;
+                ui.undo_hits[t] = proj.trk[t].hits;
+                proj.trk[t].pat = 0;
+                proj.trk[t].hits = 0;
+            }
+            ui.undo_ok = 1;
+            ui.undo_t = plat_ms();
+            say("CLEARED", "PRESS AGAIN: UNDO");
+            mark_dirty();
+            return;
+        }
+    } else {                                     /* GENERATE: every track a new pattern */
+        for (t = 0; t < NTRACKS; t++) {
+            proj.trk[t].pat = gen_pattern(t, proj.trk[t].steps);
+            proj.trk[t].hits = (uint8_t)popcount16(proj.trk[t].pat);
+        }
+        say("NEW PATTERN", "PRESS AGAIN: ANOTHER");
+    }
+    ui.undo_ok = 0;
+    mark_dirty();
+}
+
 /* the Sequencer page: the keys edit */
 static void seq_key(int k)
 {
     int w = key_white(k), b = key_black(k);
+    if (b != 9)
+        ui.undo_ok = 0;                          /* (anything else between: CLEAR clears again) */
     if (w >= 0) {
         if (w < trk()->steps) {
             trk()->pat ^= (uint16_t)(1u << w);
@@ -1210,6 +1312,8 @@ static void seq_key(int k)
         proj.trk[b - 4].mute = (uint8_t)!proj.trk[b - 4].mute;
         mark_dirty();
         sp_event(SE_MUTE, b - 4, proj.trk[b - 4].mute);
+    } else if (b >= 8) {
+        seq_all(b);
     }
 }
 
@@ -2504,7 +2608,7 @@ static void footer_text(const char **a, const char **b, const char **c)
         }
         break;
     case V_ARP: *a = "HOLD A CHORD"; *b = "SELECT: LATCH"; break;
-    case V_SEQ: *a = "WHITE: STEPS"; *b = "SELECT, BLACK 1-4: TRACK"; *c = "5-8: MUTE"; break;
+    case V_SEQ: *a = "BLACK 1-4 TRK"; *b = "5-8 MUTE"; *c = "9 ALL 10 CLR 11 NEW"; break;
     case V_SOUND: *a = "SELECT: PAGE"; *b = "PRESETS: LIVE TRACK"; break;
     default:
         if (ui.setup_pg == 2) {
@@ -2642,6 +2746,15 @@ static void leds(void)
                 dk |= 1u << BLACK_K[i];
             if (!proj.trk[i].mute)
                 k |= 1u << BLACK_K[4 + i];
+        }
+        {                                        /* 9 lit: all muted; 10 blinking: undo waiting; 11 dim */
+            int all = 1, blink = (ui.frame / 6u) & 1u;
+            for (i = 0; i < 4; i++)
+                all &= proj.trk[i].mute;
+            if (all) k |= 1u << BLACK_K[8]; else dk |= 1u << BLACK_K[8];
+            if (ui.undo_ok && plat_ms() - ui.undo_t < UNDO_MS && blink) k |= 1u << BLACK_K[9];
+            else dk |= 1u << BLACK_K[9];
+            dk |= 1u << BLACK_K[10];
         }
     } else if (session_keys()) {                 /* SESSION: the keys are Live's clips, not the chords */
         int col, any = 0;

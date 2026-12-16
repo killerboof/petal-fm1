@@ -123,7 +123,7 @@ Save it as your default set (**Settings, File & Folder, Save Current Set as Defa
 
 Tap **SEL** once more for each button's **voicing** (Close, Drop 2, Drop 3, Drop 2+4, Spread, Open, Wide) and octave, and the bass settings.
 
-**Bass and drums.** A bass line follows every chord on channel 2. **SEQ** has four Euclidean drum tracks on channel 10, laid out for a Drum Rack (kick C1, snare D1, hat F#1, tom A1), with swing and per-drum velocity on the MIDI page.
+**Bass and drums.** A bass line follows every chord on channel 2. **SEQ** has four Euclidean drum tracks on channel 10, laid out for a Drum Rack (kick C1, snare D1, hat F#1, tom A1), with swing and per-drum velocity on the MIDI page. The last three black keys mute all, clear all (press again to undo) and make a new pattern.
 
 **Arpeggiator and strum.** **ARP**: Up, Down, Up-down, Random, Order, Repeat, Strum up and Strum down, locked to Live's tempo when Sync is on. **Record tight** (MIDI page) plays strums as plain chords for clean takes.
 
