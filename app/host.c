@@ -89,6 +89,13 @@ int app_expect(const char *what, int *got)
         for (g = 0; t; t &= t - 1u)
             g++;
     }
+    else if (!strncmp(what, "wlit", 4))   /* wlitN: white key N lit (bright) */
+        g = (int)(lit_keys >> WHITE_K[atoi(what + 4) & 15] & 1u);
+    else if (!strcmp(what, "white_mid")) {  /* the white keys at the mid level, as bits by place */
+        int i;
+        for (g = 0, i = 0; i < 16; i++)
+            g |= (int)((mid_keys >> WHITE_K[i] & 1u) << i);
+    }
     else if (!strcmp(what, "root_lit")) {   /* root keys lit (held) */
         uint32_t t = lit_keys & ~type_keys();
         for (g = 0; t; t &= t - 1u)

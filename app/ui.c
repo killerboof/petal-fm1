@@ -2638,6 +2638,49 @@ static void leds(void)
             if (!proj.trk[i].mute)
                 k |= 1u << BLACK_K[4 + i];
         }
+    } else if (session_keys()) {                 /* SESSION: the keys are Live's clips, not the chords */
+        int col, any = 0;
+        int blink = (ui.frame / 6u) & 1u, fast = (ui.frame / 3u) & 1u;
+        uint32_t mid = 0;
+        for (i = 0; i < 16; i++) {
+            uint32_t m = 1u << WHITE_K[i];
+            int st = pc.live_grid[i][3];
+            if (st == LIVE_C_PLAYING)            /* playing: lit; starting: blinking; recording: blinking fast */
+                k |= m;
+            else if (st == LIVE_C_TRIGGERED)
+                k |= blink ? m : 0u;
+            else if (st == LIVE_C_RECORDING)
+                k |= fast ? m : 0u;
+            else if (st == LIVE_C_STOPPED)       /* a clip, stopped: the mid level; an armed empty slot: dim */
+                mid |= m;
+            else if (st == LIVE_C_ARMED)
+                dk |= m;
+        }
+        for (col = 0; col < 4; col++) {          /* black keys: rows (dim), a column's stop (lit while it plays) */
+            int playing = 0, row;
+            for (row = 0; row < 4; row++)
+                playing |= pc.live_grid[col * 4 + row][3] == LIVE_C_PLAYING || pc.live_grid[col * 4 + row][3] == LIVE_C_RECORDING;
+            any |= playing;
+            dk |= 1u << BLACK_K[col];
+            if (playing)
+                k |= 1u << BLACK_K[4 + col];
+            else
+                dk |= 1u << BLACK_K[4 + col];
+        }
+        if (any)                                 /* stop all: lit while anything plays */
+            k |= 1u << BLACK_K[8];
+        else
+            dk |= 1u << BLACK_K[8];
+        if (live_pos() && (pc.live_state & LIVE_S_PLAY) && (pc.live_beat & 1u))
+            k |= 1u << BLACK_K[9];               /* tap tempo: on Live's beats */
+        else
+            dk |= 1u << BLACK_K[9];
+        if (pc.live_sel < 16u && pc.live_grid[pc.live_sel][3] != LIVE_C_EMPTY && pc.live_grid[pc.live_sel][3] != LIVE_C_ARMED)
+            mid |= 1u << BLACK_K[10];            /* duplicate: there is a clip selected */
+        k |= ui.keys;                            /* (a key held: lit) */
+        plat_lights(b, k, db, dk & ~k, proj.glow);
+        plat_lights_mid(0, mid & ~k);
+        return;
     } else {
         pl_update();
         for (i = 0; i < NKEYS; i++) {

@@ -55,7 +55,7 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 
 **MIX** (SELECT past LIVE): KNOB 1-4 four tracks' level; PRESETS volume, pan, send A, send B; ALGORITHM track; the keys still play.
 
-**SESSION** (SELECT past MIX): white keys launch clips (4 keys per track, rows top to bottom), black keys 1-4 launch scene rows, 5-8 stop a track, 9 stop all, 10 tap tempo, 11 duplicate the selected clip; PRESETS scene, ALGORITHM track; KNOB 1-4 the columns' volume.
+**SESSION** (SELECT past MIX): the keys light up as Live's clips (playing lit, starting or recording blinking, stopped dim); white keys launch clips (4 keys per track, rows top to bottom), black keys 1-4 launch scene rows, 5-8 stop a track, 9 stop all, 10 tap tempo, 11 duplicate the selected clip; PRESETS scene, ALGORITHM track; KNOB 1-4 the columns' volume.
 
 **Quick actions** (Live link on, any page; taps work as before): hold **HOME** Undo, **SEL** Redo, **ARP** Capture MIDI, **SEQ** Session Record, **EDIT** Automation Arm, **GLO** metronome. A line fills across the top bar while you hold; Live's answer shows when it's done.
 

@@ -23,7 +23,7 @@ PETAL turns a pocket keyboard into a Live controller. Start, stop and record fro
 - **Transport.** PLAY and REC run Live from any page; REC arms a track for you, or on the LIVE bank arms the track you picked.
 - **Devices.** The LIVE page: four knobs on the selected device, a page of four at a time (Live's own banks for its devices), with names above values as Live shows them ("Cutoff", "1.2 kHz"). Turn PRESETS past the last page for the next device.
 - **Mixer.** The MIX page: four tracks' volume, pan, send A or send B, with each track's color and arm, solo and mute. The keys still play.
-- **Session.** The SESSION page: the white keys launch a 4 x 4 grid of clips shown in their colors on screen; the black keys launch scenes, stop tracks, stop all, tap tempo and duplicate the selected clip.
+- **Session.** The SESSION page: the white keys launch a 4 x 4 grid of clips shown in their colors on screen and lit on the keys (playing lit, starting or recording blinking, stopped dim); the black keys launch scenes, stop tracks, stop all, tap tempo and duplicate the selected clip.
 - **Navigation.** Step through tracks and scenes, launch the selected scene, and quantize the selected clip without touching the mouse.
 - **On screen.** Live's song position and tempo, a red dot while Live records, and the selected track's color with its arm, solo and mute state.
 - **In sync.** Key and scale follow Live 12 both ways; tempo and start follow Live's sync.
@@ -35,7 +35,7 @@ PETAL turns a pocket keyboard into a Live controller. Start, stop and record fro
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.8.1.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
+**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.8.2.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
 
 **2. Add the Remote Script.** Download **[PETAL-RemoteScript.zip](../../releases/latest/download/PETAL-RemoteScript.zip)** (it comes with every release, next to the firmware) and unzip it. Quit Live, then move the **PETAL** folder into the **Remote Scripts** folder of your User Library (usually `~/Music/Ableton/User Library/Remote Scripts`; create it if it is not there). In Terminal, from your Downloads:
 

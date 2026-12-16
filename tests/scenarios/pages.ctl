@@ -68,6 +68,12 @@ sysex F0 7D 50 54 03 13 4F 75 74 72 6F F7
 sysex F0 7D 50 54 09 05 7F 30 10 01 7F 30 10 02 00 00 00 00 7F 30 10 03 10 60 7F 02 00 00 00 00 10 60 7F 03 10 60 7F 01 00 00 00 00 7F 70 10 03 7F 70 10 01 7F 70 10 04 50 30 7F 03 50 30 7F 01 00 00 00 05 00 00 00 00 F7
 wait 1400
 shot session.png
+# SESSION's key lights: Live's clips, not the chords (playing lit, stopped at mid, empty dark; no chord block)
+expect wlit1 1
+expect wlit4 1
+expect wlit2 0
+expect white_mid 9345
+expect type_backlit 0
 # back: SESSION, MIX, LIVE, then bank D
 spin SELECT -1
 expect live_bank 2
