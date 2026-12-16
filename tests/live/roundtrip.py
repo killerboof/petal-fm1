@@ -7,7 +7,7 @@ exec(open(os.path.join(here, "test_petal_script.py")).read().split("fails = 0")[
 host, out = sys.argv_saved[1], sys.argv_saved[2]
 song = Song(True); song.root_note = 2; song.scale_name = "Dorian"
 c = types.SimpleNamespace(song_=song, handle=lambda: 7); p = Petal(c)
-p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 7, 0xF7))       # the FM-1's hello, as the firmware sends it (0.7: its protocol)
+p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 8, 0xF7))       # the FM-1's hello, as the firmware sends it (0.7: its protocol)
 hexs = lambda t: " ".join("%02X" % b for b in t)
 lines = ["wait 300", "tap EDIT", "spin SELECT 1", "spin K3 1", "sysex_out"]
 for f in p.sent:                                               # the script's answer, into the FM-1

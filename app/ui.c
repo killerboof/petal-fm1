@@ -116,14 +116,14 @@ void ui_splash(void)
     cv_blit(0, 124);
 }
 
-enum { KM_NONE, KM_NOTES, KM_ARP, KM_PETAL };   /* what a held key did: sent notes, gave them to the arpeggiator,
+enum { KM_NONE, KM_NOTES, KM_ARP, KM_PETAL, KM_SESSION };   /* what a held key did: sent notes, gave them to the arpeggiator,
                                                  * or is one of PETAL's held degrees / types (pt below) */
 static struct {
     uint8_t view;
     uint8_t setup_pg;                  /* Setup's pages (SELECT): 0 the settings, 1 Touch, 2 Bluetooth */
     uint8_t kpage;                     /* Keys' pages (SELECT): 0 key and layout, 1 chord keys and voicing, 2 bass */
     uint8_t mpage;                     /* MIDI's pages (SELECT): 0 programs and channels, 1 Live, 2 the drums */
-    uint8_t live_bank;                 /* Play: the Live bank (after D, with the Live link on) */
+    uint8_t live_bank;                 /* Play, after D (the Live link on): 0 a bank, LV_DEVICE LIVE, LV_MIX, LV_SESSION */
     uint8_t lfo_down, lfo_mod;         /* LFO: down since lfo_t; past LFO_HOLD_MS it is the mod wheel (else a tap: LOCK) */
     uint8_t rec_down, rec_held;        /* REC with the link On+PLAY: down since rec_t; past REC_HOLD_MS all notes off */
     uint8_t rec_arm;                   /* .. pressed in the LIVE bank: a tap arms the track selected */
@@ -297,10 +297,29 @@ static int key_notes(int k, uint8_t *out)
     return 1;
 }
 
+static int session_keys(void) { return ui.view == V_PLAY && ui.live_bank == LV_SESSION && proj.live_link; }
+static int all_keys_off_needed(void)             /* (a key held into or out of SESSION: its note ends now) */
+{
+    int k;
+    for (k = 0; k < NKEYS; k++)
+        if (ui.kmode[k] != KM_NONE)
+            return 1;
+    return 0;
+}
 static void key_down(int k, uint32_t vel)
 {
-    ui.kmode[k] = KM_PETAL;
     ui.kn[k] = 0;
+    if (session_keys()) {                        /* SESSION: the keys launch Live's clips; nothing played */
+        int w = key_white(k), b = key_black(k);
+        ui.kmode[k] = KM_SESSION;
+        if (w >= 0)
+            pc_live_cc_out(LIVE_CC_SLOT, (uint32_t)w);     /* (column = w / 4, row = w % 4) */
+        else if (b >= 0)
+            pc_live_cc_out(LIVE_CC_SKEY, (uint32_t)b);
+        (void)vel;
+        return;
+    }
+    ui.kmode[k] = KM_PETAL;
     pc_key(k, vel, 1);
 }
 
@@ -497,7 +516,7 @@ enum { K_VAL0, K_VAL1, K_VAL2, K_VAL3, K_CC0, K_CC1, K_CC2, K_CC3, K_ROOT, K_SCA
        K_TEMPO, K_TOUCH, K_CURVE, K_ATM, K_ATS, K_DEV, K_BT,
        K_LAYOUT, K_OCT, K_GATE, K_CHCH, K_BASS, K_BASSCH, K_LOCK,
        K_KEYMODE, K_CKEYS, K_VSTYLE, K_VROT, K_PSTYLE, K_BOCT, K_SECRET, K_NAMES, K_PRATE, K_PK3,
-       K_RAWCH, K_TIGHT, K_LINK, K_SWING, K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3, K_LV0, K_LV1, K_LV2, K_LV3, K_THEME, K_RECLEN, K_NONE };
+       K_RAWCH, K_TIGHT, K_LINK, K_SWING, K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3, K_LV0, K_LV1, K_LV2, K_LV3, K_THEME, K_RECLEN, K_LPAGES, K_NONE };
 static const uint8_t VIEW_KNOB[NVIEWS][4] = {
     {K_VAL0, K_VAL1, K_VAL2, K_VAL3},
     {K_ROOT, K_SCALE, K_LAYOUT, K_KEYMODE},     /* Keys: key, scale, algorithm, Quantize; SELECT: the next page */
@@ -508,7 +527,7 @@ static const uint8_t VIEW_KNOB[NVIEWS][4] = {
 };
 static const uint8_t TOUCH_KNOB[4] = {K_TOUCH, K_CURVE, K_ATM, K_ATS};   /* Setup's second page */
 /* Setup's third page (FM1B_BLE): a Bluetooth MIDI device (FM1B_BLE_CENTRAL), and Bluetooth on or off */
-static const uint8_t BT_KNOB[4] = {FM1B_BLE_CENTRAL ? K_DEV : K_NONE, K_THEME, K_NONE, FM1B_BLE ? K_BT : K_NONE};
+static const uint8_t BT_KNOB[4] = {FM1B_BLE_CENTRAL ? K_DEV : K_NONE, K_THEME, K_LPAGES, FM1B_BLE ? K_BT : K_NONE};
 #define SETUP_PAGES 3                    /* (the third: Bluetooth where the build has it, and the Theme) */
 /* Bluetooth in a word, for the ports, Setup and a screen reader: "off" (by the player), "stopped" (after a crash:
  * SAVE starts it), "starting", "failed", "connected" (a computer, or a device), "ready" */
@@ -623,6 +642,7 @@ static int knob_get(int k)
     case K_BT: return !proj.ble_off;
     case K_THEME: return proj.theme < NTHEMES ? proj.theme : 0;
     case K_RECLEN: return proj.rec_len <= 4u ? proj.rec_len : 0;
+    case K_LPAGES: return proj.live_pages <= 2u ? proj.live_pages : 0;
     default: return 0;
     }
 }
@@ -645,6 +665,7 @@ static void knob_range(int k, int *lo, int *hi)
     case K_LV0: case K_LV1: case K_LV2: case K_LV3: *hi = 127; break;
     case K_THEME: *hi = NTHEMES - 1; break;
     case K_RECLEN: *hi = 4; break;
+    case K_LPAGES: *hi = 2; break;
     case K_KEYMODE: *hi = 2; break;
     case K_CKEYS: *hi = CF_NTYPES - 1; break;
     case K_PSTYLE: *hi = CF_NADDS - 1; break;
@@ -686,7 +707,7 @@ static void knob_name(int k, char *b)
                                     "Quantize", "Type", "Voicing", "Inversion", "Adds", "Bass oct",
                                     "Bass note", "Btn octave", "Rate", "Octaves", "Keys ch", "Rec tight", "Live link",
                                     "Swing", "Kick vel", "Snare vel", "Hat vel", "Tom vel", "Live 1", "Live 2", "Live 3",
-                                    "Live 4", "Theme", "Rec length"};
+                                    "Live 4", "Theme", "Rec length", "Live pages"};
     if (k <= K_VAL3)
         put_u(put_s(b, "CC "), proj.cc[proj.bank][k - K_VAL0]);
     else if (k <= K_CC3)
@@ -747,6 +768,7 @@ static void knob_text(int k, char *b)
     case K_BT: put_s(b, v ? "On" : "Off"); break;
     case K_THEME: put_s(b, THEME_NAME[v]); break;
     case K_RECLEN: { static const char *const RL[5] = {"Free", "1 bar", "2 bars", "4 bars", "8 bars"}; put_s(b, RL[v]); } break;
+    case K_LPAGES: { static const char *const LP[3] = {"All", "LIVE, MIX", "LIVE"}; put_s(b, LP[v]); } break;
     case K_DEV:
         if (btdev_busy())
             put_s(b, btdev_name());      /* the one connected, or being connected */
@@ -791,6 +813,8 @@ static void track_regen(void)
 }
 
 static void octave(int d);
+static int live_pages(void);
+static void live_view_to(int v);
 static void knob_set(int k, int v)
 {
     int lo, hi;
@@ -829,7 +853,10 @@ static void knob_set(int k, int v)
         case K_LINK:                             /* the PETAL Remote Script: hello, then the key goes both ways */
             proj.live_link = (uint8_t)v;
             pc.live_seen = 0;
-            ui.live_bank = 0;
+            if (ui.live_bank) {
+                all_keys_up();
+                ui.live_bank = 0;
+            }
             if (v) { pc_live_hello(); pc_live_send_key(); }
             say("LIVE LINK", v == 2 ? "ON, PLAY: LIVE" : v ? "ON" : "OFF");
             break;
@@ -899,6 +926,11 @@ static void knob_set(int k, int v)
         case K_ATS: proj.at_sens = (int8_t)v; break;
         case K_DEV: btdev_choose(v); return;      /* (a choice, not a setting) */
         case K_RECLEN: proj.rec_len = (uint8_t)v; break;   /* (hold SEQ: Live's Session Record, this long) */
+        case K_LPAGES:                   /* the Live pages after D: All, LIVE and MIX, LIVE only */
+            proj.live_pages = (uint8_t)v;
+            if (ui.live_bank > live_pages())
+                live_view_to(live_pages());
+            break;
         case K_THEME:                    /* the screen's colours: every band drawn again */
             proj.theme = (uint8_t)v;
             memset(ui.sig, 0xA5, sizeof ui.sig);
@@ -970,9 +1002,27 @@ static void bank_to(int b)                     /* the knob bank, with a word on 
     mark_dirty();
 }
 
+/* the Live pages after D: LIVE (the device), MIX, SESSION, as many as the Live pages setting shows; Live is told */
+static int live_pages(void) { return proj.live_pages == 2u ? 1 : proj.live_pages == 1u ? 2 : 3; }
+static void live_view_to(int v)
+{
+    static const char *const VN[LIVE_VIEWS] = {"", "LIVE", "MIX", "SESSION"};
+    if (v && !(ui.live_bank && v == ui.live_bank))
+        say_as("KNOB BANK", VN[v], 0);
+    ui.live_bank = (uint8_t)v;
+    ui.touched = -1;
+    pc.live_name[11][0] = 0;                     /* (the new page's title comes from Live) */
+    memset(pc.live_hold, 0, sizeof pc.live_hold);
+    if (all_keys_off_needed())
+        all_keys_up();
+    pc_live_cc_out(LIVE_CC_VIEW, (uint32_t)v);
+}
 #define ACTION_HOLD_MS 600u             /* HOME, SEL, ARP, SEQ held this long with the Live link on: Live's action */
 #define HOLD_SHOW_MS 150u               /* .. and the top bar's progress line shows after this (not for taps) */
-static int live_hold_button(int b) { return b == B_HOME || b == B_SEL || b == B_ARP || b == B_SEQ; }
+static int live_hold_button(int b)
+{
+    return b == B_HOME || b == B_SEL || b == B_ARP || b == B_SEQ || b == B_EDIT || b == B_GLO;
+}
 static void button_down(int b)
 {
     if (proj.live_link && live_hold_button(b)) {
@@ -1075,11 +1125,10 @@ static void button_up(int b)
     case B_FX:
         if (!ui.fx_used) {
             if (ui.live_bank) {
-                ui.live_bank = 0;
+                live_view_to(LV_NONE);
                 bank_to(0);
             } else if (proj.bank == NBANKS - 1 && proj.live_link) {
-                ui.live_bank = 1;
-                say_as("KNOB BANK", "LIVE", 0);
+                live_view_to(LV_DEVICE);
             } else {
                 bank_to((proj.bank + 1) % NBANKS);
             }
@@ -1214,12 +1263,17 @@ static void input(void)
     master_pot();
     if ((e = plat_enc(EN_SELECT)) != 0) {        /* the page's pages, as X0X (the dots on the knob row) */
         int d = e > 0 ? 1 : -1;
-        if (ui.view == V_PLAY && ui.live_bank) {
-            if (d < 0) { ui.live_bank = 0; bank_to(NBANKS - 1); }
+        if (ui.view == V_PLAY && ui.live_bank) { /* LIVE, MIX, SESSION; back from LIVE: bank D */
+            if (d < 0 && ui.live_bank == LV_DEVICE) {
+                live_view_to(LV_NONE);
+                bank_to(NBANKS - 1);
+            } else if (d < 0) {
+                live_view_to(ui.live_bank - 1);
+            } else if (ui.live_bank < live_pages()) {
+                live_view_to(ui.live_bank + 1);
+            }
         } else if (ui.view == V_PLAY && d > 0 && proj.bank == NBANKS - 1 && proj.live_link) {
-            ui.live_bank = 1;                    /* after D: the Live bank */
-            ui.touched = -1;
-            say_as("KNOB BANK", "LIVE", 0);
+            live_view_to(LV_DEVICE);             /* after D: the Live pages */
         } else if (ui.view == V_PLAY && proj.bank + d >= 0 && proj.bank + d < NBANKS) {
             bank_to(proj.bank + d);
         } else if (ui.view == V_SOUND) {         /* MIDI: its three pages, round */
@@ -1268,13 +1322,16 @@ static void input(void)
         }
     }
     if (ui.hold_b >= 0 && !ui.hold_done && (btn >> ui.hold_b & 1u) && plat_ms() - ui.hold_t >= ACTION_HOLD_MS) {
-        static const char *const WHAT[4] = {"UNDO", "REDO", "CAPTURE MIDI", "SESSION RECORD"};
-        int i = ui.hold_b == B_HOME ? 0 : ui.hold_b == B_SEL ? 1 : ui.hold_b == B_ARP ? 2 : 3;
+        static const char *const WHAT[6] = {"UNDO", "REDO", "CAPTURE MIDI", "SESSION RECORD", "AUTOMATION ARM",
+                                            "METRONOME"};
+        int i = ui.hold_b == B_HOME ? 0 : ui.hold_b == B_SEL ? 1 : ui.hold_b == B_ARP ? 2 : ui.hold_b == B_SEQ ? 3 :
+                ui.hold_b == B_EDIT ? 4 : 5;
         ui.hold_done = 1;
-        if (pc.live_ver < LIVE_PROTO) {          /* no Remote Script that knows it: said, nothing sent */
+        if (pc.live_ver < (i >= 4 ? 8u : 7u)) {  /* no Remote Script that knows it: said, nothing sent */
             warn(pc.live_seen ? "UPDATE THE" : "LIVE", pc.live_seen ? "REMOTE SCRIPT" : "NOT LINKED");
         } else {
-            static const uint8_t CC[4] = {LIVE_CC_UNDO, LIVE_CC_REDO, LIVE_CC_CAPTURE, LIVE_CC_SREC};
+            static const uint8_t CC[6] = {LIVE_CC_UNDO, LIVE_CC_REDO, LIVE_CC_CAPTURE, LIVE_CC_SREC, LIVE_CC_AUTO,
+                                          LIVE_CC_METRO};
             pc_live_cc_out(CC[i], i == 3 ? proj.rec_len + 1u : 127u);
             put_s(put_s(ui.last, "Live: "), WHAT[i]);
             say("LIVE", WHAT[i]);                /* (Live's answer, SysEx 07, follows: what it did) */
@@ -1299,8 +1356,15 @@ static void input(void)
             mark_dirty();
         }
     }
-    if ((e = plat_enc(EN_PRESET)) != 0 && ui.view == V_PLAY && ui.live_bank) {   /* LIVE bank: the page of the
-                                                                                     * device's parameters, 1..4 round */
+    if ((e = plat_enc(EN_PRESET)) != 0 && ui.view == V_PLAY && ui.live_bank == LV_SESSION) {   /* SESSION: scenes */
+        pc_live_cc_out(LIVE_CC_SCENE, e > 0 ? 65u : 63u);
+        put_s(ui.last, e > 0 ? "Live: next scene" : "Live: scene before");
+    } else if (e != 0 && ui.view == V_PLAY && ui.live_bank && (pc.live_ver >= 8u || ui.live_bank == LV_MIX)) {
+        pc_live_cc_out(LIVE_CC_PAGE, e > 0 ? 65u : 63u);   /* LIVE: the next page, past the last the next device;
+                                                            * MIX: volume, pan, send A, send B (Live answers) */
+        memset(pc.live_hold, 0, sizeof pc.live_hold);
+        put_s(ui.last, e > 0 ? "Live: next page" : "Live: page before");
+    } else if (e != 0 && ui.view == V_PLAY && ui.live_bank) {   /* (an older Remote Script: the pages 1..4 round) */
         static const char *const PG[LIVE_PAGES] = {"PAGE 1", "PAGE 2", "PAGE 3", "PAGE 4"};
         pc.live_page = (uint8_t)((pc.live_page + (e > 0 ? 1u : LIVE_PAGES - 1u)) % LIVE_PAGES);
         memset(pc.live_hold, 0, sizeof pc.live_hold);
@@ -1505,6 +1569,7 @@ static int lit(int p, int out) { return plat_midi_ago(p, out) < FLASH_MS; }
  * Bluetooth, the tempo and the play triangle on the right, a dot while unsaved. A message takes the bar. */
 static int live_pos(void) { return proj.live_link && pc.live_seen && pc.live_pos; }   /* Live's position to show */
 #define K_REC RGB(235, 64, 52)                   /* Live recording: the same red on every theme */
+#define K_REC_INK (proj.theme == 2u ? RGB(176, 30, 20) : K_REC)   /* .. as text (Paper: a darker red, 4.5:1) */
 static int hold_progress(void)                   /* a Live hold under way: 1..24 (the top bar's line), else 0 */
 {
     uint32_t t;
@@ -2108,6 +2173,74 @@ static void draw_sound(void)                     /* MIDI: channels, Ableton Live
     cv_text(12, 96, &FONT_XS, "PRESETS: Live's tracks, on any page.", K_DIM);
 }
 
+/* MIX and SESSION (Live pages, 0.8): the four tracks around the one selected, each with its colour */
+static uint16_t live_rgb(const uint8_t *c)       /* a 7-bit r g b from Live, as the screen's colour */
+{
+    return (uint16_t)((c[0] >> 2) << 11 | (c[1] >> 1) << 5 | (c[2] >> 2));
+}
+static void live_col_head(int i, int32_t x, int32_t w, int32_t y)   /* a track's name on its colour bar */
+{
+    const uint8_t *c = pc.live_cols[i];
+    char t[17];
+    int sel = (c[3] & LIVE_T_SEL) != 0;
+    put_s(t, pc.live_name[12 + i][0] ? pc.live_name[12 + i] : "-");
+    t[8] = 0;
+    cv_round(x, y, w, 4, 2, c[3] & LIVE_T_COLOR ? live_rgb(c) : K_LINE);
+    text_c(x + w / 2, y + 7, &FONT_XS, t, sel ? K_TEXT : K_DIM);
+    if (sel)
+        cv_rect(x + 4, y + 21, w - 8, 2, K_HOT);
+}
+static void draw_mix(void)                       /* MIX: the four tracks' levels as bars, the selected underlined */
+{
+    int i;
+    for (i = 0; i < 4; i++) {
+        int32_t x = i * 60 + 4, w = 52, top = 30, h = 76;
+        const uint8_t *c = pc.live_cols[i];
+        int32_t f = (int32_t)pc.live_val[i] * h / 127;
+        live_col_head(i, x, w, 2);
+        cv_round(x + 16, top, 20, h, 4, K_PANEL);
+        if (f > 0)
+            cv_round(x + 16, top + h - f, 20, f, 4, c[3] & LIVE_T_MUTE ? K_LINE : c[3] & LIVE_T_COLOR ? live_rgb(c) : K_COOL);
+        if (c[3] & (LIVE_T_ARM | LIVE_T_SOLO | LIVE_T_MUTE)) {   /* R S M under the bar */
+            char t[4];
+            char *b = t;
+            if (c[3] & LIVE_T_ARM) *b++ = 'R';
+            if (c[3] & LIVE_T_SOLO) *b++ = 'S';
+            if (c[3] & LIVE_T_MUTE) *b++ = 'M';
+            *b = 0;
+            text_c(x + w / 2, top + h + 3, &FONT_XS, t, c[3] & LIVE_T_ARM ? K_REC_INK : K_DIM);
+        }
+    }
+}
+static void draw_session(void)                   /* SESSION: 4 tracks (columns) x 4 scenes (rows) of clips */
+{
+    int col, row;
+    for (col = 0; col < 4; col++)
+        live_col_head(col, col * 60 + 4, 52, 0);
+    for (col = 0; col < 4; col++)
+        for (row = 0; row < 4; row++) {
+            const uint8_t *g = pc.live_grid[col * 4 + row];
+            int32_t x = col * 60 + 4, y = 26 + row * 23, w = 52, hh = 20;
+            int st = g[3], sel = pc.live_sel == col * 4 + row, on = (ui.frame / 6u) & 1u;
+            uint16_t fill = st == LIVE_C_EMPTY || st == LIVE_C_ARMED ? K_PANEL : live_rgb(g);
+            if (st == LIVE_C_TRIGGERED && on)
+                fill = K_PANEL;                  /* (about to start: it blinks) */
+            cv_round(x, y, w, hh, 3, fill);
+            if (st == LIVE_C_PLAYING)
+                play_icon(x + 5, y + 4, K_WHITE);
+            else if (st == LIVE_C_RECORDING)
+                cv_round(x + 5, y + 6, 8, 8, 4, K_REC);
+            else if (st == LIVE_C_ARMED)
+                cv_round(x + w / 2 - 4, y + 6, 8, 8, 4, K_LINE);
+            if (sel) {                           /* the selected slot: outlined */
+                cv_rect(x - 1, y - 1, w + 2, 1, K_TEXT);
+                cv_rect(x - 1, y + hh, w + 2, 1, K_TEXT);
+                cv_rect(x - 1, y - 1, 1, hh + 2, K_TEXT);
+                cv_rect(x + w, y - 1, 1, hh + 2, K_TEXT);
+            }
+        }
+}
+
 static void draw_main(void)
 {
     uint32_t h = hash(2166136261u, ui.view), p;
@@ -2153,6 +2286,14 @@ static void draw_main(void)
                     (uint32_t)plat_ble_linked() << 8);
     for (i = 0, p = (uint32_t)eng_pool(pool); i < (int)p; i++)
         h = hash(h, pool[i]);
+    if (ui.view == V_PLAY && ui.live_bank >= LV_MIX) {   /* MIX, SESSION: Live's tracks, cells; a cell blinking */
+        h = hash(hash(h, ui.live_bank), pc.live_sel | ((ui.frame / 6u) & 1u) << 8);
+        for (i = 0; i < 16; i++)
+            h = hash(h, (uint32_t)pc.live_cols[i >> 2][i & 3] << 24 | (uint32_t)pc.live_grid[i][0] << 16 |
+                            (uint32_t)pc.live_grid[i][1] << 8 | ((uint32_t)pc.live_grid[i][2] ^ (uint32_t)pc.live_grid[i][3] << 4));
+        for (i = 12; i < 20; i++)
+            h = hash_s(h, pc.live_name[i]);
+    }
     if (ui.view == V_SEQ)
         for (i = 0; i < NTRACKS; i++)
             h = hash(hash(h, proj.trk[i].pat | (uint32_t)proj.trk[i].steps << 16 | proj.trk[i].mute << 21 |
@@ -2178,7 +2319,14 @@ static void draw_main(void)
     ui.sig[1] = h;
     cv_begin(240, MAIN_H, K_BG);
     switch (ui.view) {
-    case V_PLAY: draw_play(); break;
+    case V_PLAY:
+        if (ui.live_bank == LV_MIX && proj.live_link)
+            draw_mix();
+        else if (ui.live_bank == LV_SESSION && proj.live_link)
+            draw_session();
+        else
+            draw_play();
+        break;
     case V_SCALE: draw_scale(); break;
     case V_ARP: draw_arp(); break;
     case V_SEQ: draw_seq(); break;
@@ -2268,17 +2416,22 @@ static void knob_tag(char *t, int *dots, int *cur)
     static const char *const T[NVIEWS] = {"BANK", "KEYS", "PERFORM", "TRACK", "MIDI", "SETUP"};
     char *b = put_s(t, T[ui.view]);
     *dots = 0;
-    if (ui.view == V_PLAY && ui.live_bank) {     /* the Live bank: the device's parameters */
-        put_u(put_s(t, "LIVE P"), pc.live_page + 1u);
-        *dots = NBANKS + 1;
-        *cur = NBANKS;
+    if (ui.view == V_PLAY && ui.live_bank) {     /* the Live pages: Live's title, else the page's name */
+        if (pc.live_name[11][0])
+            put_s(t, pc.live_name[11]);
+        else if (ui.live_bank == LV_DEVICE)
+            put_u(put_s(t, "LIVE P"), pc.live_page + 1u);
+        else
+            put_s(t, ui.live_bank == LV_MIX ? "MIX" : "SESSION");
+        *dots = NBANKS + live_pages();
+        *cur = NBANKS + ui.live_bank - 1;
     } else if (ui.view == V_PLAY) {
         b[0] = ' ';
         b[1] = (char)('A' + proj.bank);
         b[2] = 0;
         if (fx_cc())
             put_s(b + 2, ": CC NUMBERS");
-        *dots = proj.live_link ? NBANKS + 1 : NBANKS;
+        *dots = proj.live_link ? NBANKS + live_pages() : NBANKS;
         *cur = proj.bank;
     } else if (ui.view == V_SEQ) {
         put_u(put_s(b, " "), ui.track + 1u);
@@ -2298,10 +2451,10 @@ static void footer_text(const char **a, const char **b, const char **c)
     *a = *b = *c = 0;
     switch (ui.view) {
     case V_PLAY:
-        if (ui.live_bank) {                      /* the Live bank: what the other controls do here */
-            *a = "PRESETS: PAGE";
+        if (ui.live_bank) {                      /* the Live pages: what the other controls do here */
+            *a = ui.live_bank == LV_SESSION ? "PRESETS: SCENE" : ui.live_bank == LV_MIX ? "PRESETS: MIX" : "PRESETS: PAGE";
             *b = "ALGO: TRACK";
-            *c = "SAVE: LAUNCH";
+            *c = ui.live_bank == LV_SESSION ? "KEYS: CLIPS" : "SAVE: LAUNCH";
         } else {
             *a = "SELECT, FX: BANK";
             *b = "HOLD FX: SET CC";
@@ -2346,7 +2499,7 @@ static void footer_text(const char **a, const char **b, const char **c)
 static int knob_switch(int k)                    /* a few named positions: pips, not an arc */
 {
     return k == K_ARP || k == K_LAYOUT || k == K_BASS || k == K_LOCK || k == K_TIGHT || k == K_CLOCK || k == K_GLOW || k == K_AOCT ||
-           k == K_TOUCH || k == K_ATM || k == K_BT || k == K_THEME || k == K_RECLEN;
+           k == K_TOUCH || k == K_ATM || k == K_BT || k == K_THEME || k == K_RECLEN || k == K_LPAGES;
 }
 
 static void draw_knobs(void)
@@ -2357,9 +2510,11 @@ static void draw_knobs(void)
     char t[32];
     for (i = 0; i < 4; i++)
         h = hash(hash(h, (uint32_t)knob_get(view_knob((int)i))), proj.cc[proj.bank][i]);
-    if (ui.view == V_PLAY && ui.live_bank)       /* Live's names and value texts change without the values */
+    if (ui.view == V_PLAY && ui.live_bank) {     /* Live's names, value texts, title change without the values */
         for (i = 0; i < 4; i++)
             h = hash_s(hash_s(h, pc.live_name[i]), pc.live_name[7 + i]);
+        h = hash(hash_s(h, pc.live_name[11]), ui.live_bank | (uint32_t)live_pages() << 4);
+    }
     h = hash(hash(h, (uint32_t)now_touch), (uint32_t)plat_ble_state() | proj.scale << 4 | (uint32_t)pc.live_page << 8);
     if (ui.view == V_SETUP && ui.setup_pg == 2)   /* the Device knob names what the scan finds */
         h = hash(h, (uint32_t)plat_ble_device() | (uint32_t)btdev_count() << 4 | (uint32_t)view_knob(0) << 8);

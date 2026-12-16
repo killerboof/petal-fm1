@@ -39,7 +39,18 @@ void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH
 #define LIVE_CC_PAGE 112u                /* the Live bank's page 0..3 (the device's parameters 1-4, 5-8, 9-12, 13-16):
                                           * both ways, the FM-1 turning it, Live answering on hello and a new device */
 #define LIVE_PAGES 4u
-#define LIVE_PROTO 7u                    /* the link's protocol: hello carries it both ways (SysEx 04 ver / 08 ver) */
+#define LIVE_PROTO 8u                    /* the link's protocol: hello carries it both ways (SysEx 04 ver / 08 ver);
+                                          * 8: the MIX and SESSION pages, PRESETS relative on LIVE (65 / 63) */
+#define LIVE_CC_VIEW 118u                /* which Live page the FM-1 shows: 0 none, 1 LIVE (device), 2 MIX, 3 SESSION */
+#define LIVE_CC_SLOT 119u                /* SESSION: a white key, the grid's cell (column x 4 + row) to launch */
+#define LIVE_CC_SKEY 85u                 /* SESSION: a black key: 0..3 launch row, 4..7 stop column, 8 stop all,
+                                          * 9 tap tempo, 10 duplicate the selected clip */
+#define LIVE_CC_AUTO 86u                 /* 127: Automation Arm on / off (hold EDIT) */
+#define LIVE_CC_METRO 87u                /* 127: the metronome on / off (hold GLO) */
+#define LIVE_VIEWS 4u
+enum { LV_NONE, LV_DEVICE, LV_MIX, LV_SESSION };
+enum { LIVE_C_EMPTY, LIVE_C_STOPPED, LIVE_C_PLAYING, LIVE_C_TRIGGERED, LIVE_C_RECORDING, LIVE_C_ARMED };   /* a cell */
+#define LIVE_T_SEL 16u                   /* (SysEx 0A's flags: the selected track) */
 #define LIVE_CC_UNDO 114u                /* 127: Live's Undo; Live answers with SysEx 07 text (what it did) */
 #define LIVE_CC_REDO 115u                /* 127: Redo */
 #define LIVE_CC_CAPTURE 116u             /* 127: Capture MIDI */
@@ -113,7 +124,8 @@ typedef struct {
     uint8_t drum_vel[NTRACKS];           /* each drum track's velocity 1..127 */
     uint8_t theme;                       /* PETAL 0.6: the screen's colours (ui.c THEMES; 0 Graphite) */
     uint8_t rec_len;                     /* PETAL 0.7: Session Record's length: 0 free, 1..4: 1, 2, 4, 8 bars */
-    uint8_t rsv[7];                      /* room to grow */
+    uint8_t live_pages;                  /* PETAL 0.8: the Live pages after D: 0 LIVE, MIX, SESSION; 1 LIVE, MIX; 2 LIVE */
+    uint8_t rsv[6];                      /* room to grow */
 } project_t;
 
 extern project_t proj;

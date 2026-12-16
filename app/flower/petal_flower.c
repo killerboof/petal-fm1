@@ -43,11 +43,18 @@ static struct {
     uint32_t rnd;
     uint16_t last_tempo, bpm;
     /* the Live link (the PETAL Remote Script) */
-    char live_name[11][17];            /* 0..3 the knobs' parameters, 4 track, 5 device, 6 scene, 7..10 the values */
+    char live_name[20][17];            /* 0..3 the knobs' names, 4 track, 5 device, 6 scene, 7..10 the knobs' values,
+                                        * 11 the page's title, 12..15 the four tracks shown (MIX, SESSION), 16..19 the
+                                        * four scenes shown (SESSION) */
+    uint8_t live_cols[4][4];           /* MIX, SESSION: the four tracks' colour (7 bit r g b) and flags (LIVE_T_*, 16:
+                                        * selected) */
+    uint8_t live_grid[16][4];          /* SESSION: the cells (column x 4 + row): colour and state (LIVE_C_*) */
+    uint8_t live_sel;                  /* SESSION: the selected cell (column x 4 + row), 255 none */
     uint16_t live_bar, live_tempo10, live_tcol;   /* Live's song position (bar), tempo x 10, track color (RGB565) */
     uint8_t live_beat, live_pos, live_tflags;     /* live_pos: a position came; live_tflags: LIVE_T_* */
     uint8_t live_ver, live_state, live_warned;    /* the Remote Script's protocol (0: none said), LIVE_S_*, told once */
     uint8_t live_none;                            /* no Remote Script answered LIVE_NONE_MS after hello (told once) */
+    uint8_t hello_pending;                        /* hello sent, the script's protocol not back yet */
     uint32_t hello_t;
     uint8_t live_val[4], live_seen, live_root, live_scale, live_page;
     uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
@@ -527,13 +534,18 @@ static void pc_live_send_key(void)
     pc.live_scale = proj.scale;
     plat_sysex_send(f, 9);
 }
+static void pc_live_cc_out(uint32_t cc, uint32_t v);
 static void pc_live_hello(void)
 {
     uint8_t f[7] = {0xF0, 0x7D, 0x50, 0x54, 0x04, LIVE_PROTO, 0xF7};   /* hello, with the protocol */
     pc.session = plat_usb_session();
     pc.live_ver = pc.live_warned = pc.live_none = 0;
+    pc.hello_pending = 1;
     pc.hello_t = plat_ms();
-    if (proj.live_link) plat_sysex_send(f, 7);
+    if (proj.live_link) {
+        plat_sysex_send(f, 7);
+        if (ui.live_bank) pc_live_cc_out(LIVE_CC_VIEW, ui.live_bank);   /* (the page shown, for Live's names) */
+    }
 }
 #define LIVE_NONE_MS 4000u               /* this long after hello without a word from Live: no Remote Script */
 static int pc_live_missing(void) { return proj.live_link && !pc.live_seen && pc.live_none; }
@@ -575,6 +587,9 @@ int app_sysex(const uint8_t *p, uint32_t n)
         pc.live_pos = 1;
         if (n >= 10) pc.live_state = p[9];          /* (0.7: Live's state) */
     } else if (p[3] == 0x08 && n >= 5) {          /* the Remote Script's protocol */
+        if (!pc.hello_pending || pc.live_none)    /* (unasked, or long after hello: a script just started in Live; hello again, so it */
+            pc_live_hello();                      /* gets the key, the page and all) */
+        pc.hello_pending = 0;
         pc.live_ver = p[4];
     } else if (p[3] == 0x07 && n >= 5) {          /* what Live did (Undo, Capture ...): across the top bar */
         char t[21];
@@ -586,8 +601,15 @@ int app_sysex(const uint8_t *p, uint32_t n)
     } else if (p[3] == 0x06 && n >= 8) {          /* Live's selected track: color (7 bit r g b), flags */
         pc.live_tcol = (uint16_t)((p[4] >> 2) << 11 | (p[5] >> 1) << 5 | (p[6] >> 2));
         pc.live_tflags = p[7];
-    } else if (p[3] == 0x03 && n >= 5 && p[4] < 11u) {
-        uint32_t i, k = 0, max = p[4] >= 7u ? 10u : 16u;   /* (a value: the knob row's width) */
+    } else if (p[3] == 0x0A && n >= 20) {         /* MIX, SESSION: the four tracks' colours and flags */
+        uint32_t i;
+        for (i = 0; i < 16u; i++) pc.live_cols[i >> 2][i & 3u] = p[4 + i];
+    } else if (p[3] == 0x09 && n >= 69) {         /* SESSION: the selected cell, then 16 cells (r g b state) */
+        uint32_t i;
+        pc.live_sel = p[4];
+        for (i = 0; i < 64u; i++) pc.live_grid[i >> 2][i & 3u] = p[5 + i];
+    } else if (p[3] == 0x03 && n >= 5 && p[4] < 20u) {
+        uint32_t i, k = 0, max = p[4] >= 7u && p[4] <= 10u ? 10u : 16u;   /* (a value: the knob row's width) */
         for (i = 5; i < n && k < max; i++)
             if (p[i] >= 0x20u && p[i] < 0x7Fu) pc.live_name[p[4]][k++] = (char)p[i];
         pc.live_name[p[4]][k] = 0;
@@ -600,7 +622,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
 }
 static void pc_live_cc(uint32_t cc, uint32_t v)
 {
-    if (proj.live_link && cc == LIVE_CC_PAGE && v < LIVE_PAGES) {   /* Live's page: hello, or a new device */
+    if (proj.live_link && cc == LIVE_CC_PAGE && v < 16u) {   /* Live's page: hello, a new device, a turn answered */
         pc.live_page = (uint8_t)v;
         memset(pc.live_hold, 0, sizeof pc.live_hold);
     }

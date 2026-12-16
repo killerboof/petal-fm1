@@ -169,7 +169,7 @@ spin SELECT 1
 spin SELECT 1
 sysex_out
 spin K3 1
-expect_sysex F0 7D 50 54 04 07 F7
+expect_sysex F0 7D 50 54 04 08 F7
 expect_sysex F0 7D 50 54 01 00 35 15 F7
 sysex_out
 # Live sends D dorian (intervals 0 2 3 5 7 9 10 = 0x2D 0x0D): PETAL takes it, and sends nothing back
@@ -231,7 +231,7 @@ expect_out USB BF 70 03
 # Live's page (hello, a new device) is taken; a bad one is not
 midi USB BF 70 00
 expect live_page 0
-midi USB BF 70 09
+midi USB BF 70 10
 expect live_page 0
 # SAVE held a second on the LIVE bank: quantize the clip selected (CC 113), no scene launched; a tap still launches
 out
@@ -275,7 +275,7 @@ release SEQ
 wait 30
 expect view 0
 expect_no_out USB BF 75 01
-sysex F0 7D 50 54 08 07 F7
+sysex F0 7D 50 54 08 08 F7
 wait 1400
 press SEQ
 wait 350
@@ -332,7 +332,7 @@ usb unplug
 wait 50
 usb plug
 wait 50
-expect_sysex F0 7D 50 54 04 07 F7
+expect_sysex F0 7D 50 54 04 08 F7
 expect_sysex F0 7D 50 54 01 04 2D 0D F7
 # On + PLAY (KNOB 3 once more): PLAY/STOP is Live's transport on any page; the drums do not start here
 tap EDIT

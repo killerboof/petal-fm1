@@ -61,6 +61,7 @@ run petal-stress sh -c "mkdir -p $B/scenarios/stress && $PY tests/stress/gen_str
 run petal-swing sh -c "mkdir -p $B/scenarios/swing && $B/host/ctl_host tests/stress/swing.ctl $B/scenarios/swing && \
     $PY tests/stress/check_swing.py $B/scenarios/swing/midi_out.txt 0.75"
 run live-script $PY tests/live/test_petal_script.py
+run live-pages $PY tests/live/test_petal_pages.py
 run live-roundtrip $PY tests/live/roundtrip.py $B/host/ctl_host $B/scenarios/roundtrip
 run coralflower-theory sh -c "$CC -std=c99 -O2 -w -o $OUT/cf_theory_test app/flower/cf_theory_test.c app/flower/cf_theory.c && $OUT/cf_theory_test"
 run coralflower-chord sh -c "$CC -std=c99 -O2 -w -o $OUT/cf_chord_test app/flower/cf_chord_test.c app/flower/cf_chord.c app/flower/cf_theory.c && $OUT/cf_chord_test"

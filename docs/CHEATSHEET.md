@@ -37,7 +37,7 @@
 | | MIDI 3 · Drums | Kick velocity | Snare velocity | Hat velocity | Tom velocity | next page |
 | **GLO** | Setup | Tempo | Clock | MASTER | Glow | next page |
 | | Setup 2 · Touch | Velocity | Curve | Aftertouch | AT sens | next page |
-| | Setup 3 · Bluetooth, screen | Bluetooth device | **Theme** | | Bluetooth on/off | next page |
+| | Setup 3 · Bluetooth, screen | Bluetooth device | **Theme** | **Live pages** | Bluetooth on/off | next page |
 
 On the Play page: **FX** tap steps the knob banks too; **FX hold** + a knob sets that knob's CC. Each bank's four knobs send CCs you can MIDI-map in Live; MASTER sends volume (CC 7).
 
@@ -48,12 +48,16 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 | Control | In Ableton Live |
 |---|---|
 | KNOB 1 to 4 | four of the selected device's parameters (names and values on screen) |
-| PRESETS | the page: parameters 1-4, 5-8, 9-12, 13-16 (LIVE P1 to P4 on screen). A new device starts on page 1 |
+| PRESETS | the next page of four (the device and page on screen); past the last page, the next device |
 | REC | tap: arm or disarm the selected track |
 | ALGORITHM | select track |
 | SAVE | tap: launch the selected scene; hold 1 s: quantize the selected clip |
 
-**Quick actions** (Live link on, any page; taps work as before): hold **HOME** Undo, **SEL** Redo, **ARP** Capture MIDI, **SEQ** Session Record. A line fills across the top bar while you hold; Live's answer shows when it's done.
+**MIX** (SELECT past LIVE): KNOB 1-4 four tracks' level; PRESETS volume, pan, send A, send B; ALGORITHM track; the keys still play.
+
+**SESSION** (SELECT past MIX): white keys launch clips (4 keys per track, rows top to bottom), black keys 1-4 launch scene rows, 5-8 stop a track, 9 stop all, 10 tap tempo, 11 duplicate the selected clip; PRESETS scene, ALGORITHM track; KNOB 1-4 the columns' volume.
+
+**Quick actions** (Live link on, any page; taps work as before): hold **HOME** Undo, **SEL** Redo, **ARP** Capture MIDI, **SEQ** Session Record, **EDIT** Automation Arm, **GLO** metronome. A line fills across the top bar while you hold; Live's answer shows when it's done.
 
 While linked, the top bar shows Live's position (bar.beat), tempo and a red dot while Live records, and the status line shows the selected track with its color and **R** (armed), **S** (solo), **M** (muted).
 

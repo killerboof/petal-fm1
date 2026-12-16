@@ -91,7 +91,7 @@ tap EDIT
 spin SELECT 1
 spin K3 1
 wait 400
-sysex F0 7D 50 54 08 07 F7
+sysex F0 7D 50 54 08 08 F7
 sysex F0 7D 50 54 03 04 42 61 73 73 F7
 wait 300
 said Track Bass

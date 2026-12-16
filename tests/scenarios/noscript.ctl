@@ -11,7 +11,10 @@ wait 2500
 expect live_none 1
 wait 1500
 shot noscript.png
-sysex F0 7D 50 54 08 07 F7
+sysex_out
+sysex F0 7D 50 54 08 08 F7
 wait 300
 expect live_seen 1
+# (unasked, after no answer: a script just started in Live; the FM-1 says hello again)
+expect_sysex F0 7D 50 54 04 08 F7
 shot linked.png

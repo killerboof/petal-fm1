@@ -21,19 +21,21 @@
 PETAL turns a pocket keyboard into a Live controller. Start, stop and record from its buttons. Tweak the selected device from its knobs. Step through tracks, launch scenes, quantize clips, and keep your key and tempo in sync, with chords, bass and drums on their own MIDI channels.
 
 - **Transport.** PLAY and REC run Live from any page; REC arms a track for you, or on the LIVE bank arms the track you picked.
-- **Devices.** Four knobs and four pages reach the selected device's first 16 parameters, with names and values as Live shows them ("1.2 kHz", "-6.0 dB").
-- **Session.** Step through tracks, launch the selected scene, and quantize the selected clip without touching the mouse.
+- **Devices.** The LIVE page: four knobs on the selected device, a page of four at a time (Live's own banks for its devices), with names above values as Live shows them ("Cutoff", "1.2 kHz"). Turn PRESETS past the last page for the next device.
+- **Mixer.** The MIX page: four tracks' volume, pan, send A or send B, with each track's color and arm, solo and mute. The keys still play.
+- **Session.** The SESSION page: the white keys launch a 4 x 4 grid of clips shown in their colors on screen; the black keys launch scenes, stop tracks, stop all, tap tempo and duplicate the selected clip.
+- **Navigation.** Step through tracks and scenes, launch the selected scene, and quantize the selected clip without touching the mouse.
 - **On screen.** Live's song position and tempo, a red dot while Live records, and the selected track's color with its arm, solo and mute state.
 - **In sync.** Key and scale follow Live 12 both ways; tempo and start follow Live's sync.
 - **Three parts.** Chords, a bass line and drums, each on its own channel and track.
-- **Quick actions.** Hold HOME, SEL, ARP or SEQ for Undo, Redo, Capture MIDI and Session Record. A line fills across the top bar while you hold, and Live's answer ("MIDI captured", "Nothing to undo") shows when it's done. Taps work as before.
+- **Quick actions.** Hold HOME, SEL, ARP, SEQ, EDIT or GLO for Undo, Redo, Capture MIDI, Session Record, Automation Arm and the metronome. A line fills across the top bar while you hold, and Live's answer ("MIDI captured", "Nothing to undo") shows when it's done. Taps work as before.
 - **Themes.** Graphite, Slate, Paper, Midnight and Petal.
 
 ## Quick start
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.7.1.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
+**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.8.0.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
 
 **2. Add the Remote Script.** Download **[PETAL-RemoteScript.zip](../../releases/latest/download/PETAL-RemoteScript.zip)** (it comes with every release, next to the firmware) and unzip it. Quit Live, then move the **PETAL** folder into the **Remote Scripts** folder of your User Library (usually `~/Music/Ableton/User Library/Remote Scripts`; create it if it is not there). In Terminal, from your Downloads:
 
@@ -61,12 +63,19 @@ Use the firmware and the Remote Script from the same release. If your User Libra
 | ALGORITHM | Select track | On the LIVE knob bank |
 | SAVE | Tap: launch the selected scene. Hold 1 second: quantize the selected clip (to Live's Record Quantization, or 1/16 if that is off) | On the LIVE knob bank |
 | KNOB 1-4 | Four of the selected device's parameters | On the LIVE knob bank |
-| PRESETS | Page of parameters: 1-4, 5-8, 9-12, 13-16. A new device starts on page 1 | On the LIVE knob bank |
+| PRESETS | The next page of four parameters; past the last, the next device. A new device starts on page 1 | On the LIVE knob bank |
 | KNOB 1-4 | 16 controllers for MIDI Map | Banks A to D |
 | HOME (hold) | Undo | Live link on, any page. A tap still goes to Play |
 | SEL (hold) | Redo | Live link on, any page. A tap still opens Keys |
 | ARP (hold) | Capture MIDI (what you just played becomes a clip) | Live link on, any page. A tap still opens ARP |
 | SEQ (hold) | Session Record on or off, for the length set on the MIDI page (Rec length: Free, 1, 2, 4 or 8 bars) | Live link on, any page. A tap still opens SEQ |
+| EDIT (hold) | Automation Arm on or off | Live link on, any page. A tap still opens MIDI |
+| GLO (hold) | Metronome on or off | Live link on, any page. A tap still opens Setup |
+| SELECT | Bank D, then the **LIVE**, **MIX** and **SESSION** pages (GLO page 3, KNOB 3: All, LIVE and MIX, or LIVE only) | Play page, Live link on |
+| PRESETS | MIX: volume, pan, send A, send B. SESSION: select scene | On MIX and SESSION |
+| KNOB 1-4 | MIX: four tracks' level (or pan, sends). SESSION: the four columns' volume | On MIX and SESSION |
+| White keys | SESSION: launch the clip in the grid (4 keys per track, left to right) | On SESSION |
+| Black keys | SESSION: 1-4 launch scene rows, 5-8 stop a track, 9 stop all, 10 tap tempo, 11 duplicate the selected clip | On SESSION |
 | Black keys | Chord buttons | Tap to latch, hold several to combine |
 | White keys | Notes in your key and scale | |
 | LFO | Lock on / off | Hold: mod wheel |
@@ -123,6 +132,10 @@ Tap **SEL** once more for each button's **voicing** (Close, Drop 2, Drop 3, Drop
     <td align="center"><img src="docs/images/screen-live-bank.png" alt="LIVE knob bank" width="200"><br><sub><b>LIVE bank</b>: the selected device</sub></td>
     <td align="center"><img src="docs/images/screen-chord-editor.png" alt="Chord editor" width="200"><br><sub><b>Chord editor</b></sub></td>
     <td align="center"><img src="docs/images/screen-live-link.png" alt="Ableton Live page" width="200"><br><sub><b>Live link</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/screen-mix.png" alt="MIX page" width="200"><br><sub><b>MIX</b>: four tracks</sub></td>
+    <td align="center"><img src="docs/images/screen-session.png" alt="SESSION page" width="200"><br><sub><b>SESSION</b>: clips on the keys</sub></td>
   </tr>
 </table>
 

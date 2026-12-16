@@ -59,6 +59,7 @@ void project_defaults(void)
     proj.live_link = 0;
     proj.swing = 0;
     proj.theme = 0;
+    proj.live_pages = 0;
     {
         int t;
         for (t = 0; t < NTRACKS; t++)

@@ -127,6 +127,8 @@ int app_expect(const char *what, int *got)
         g = proj.live_link;
     else if (!strcmp(what, "live_bank"))
         g = ui.live_bank;
+    else if (!strcmp(what, "live_pages"))  /* the Live pages setting */
+        g = proj.live_pages;
     else if (!strcmp(what, "live_none"))   /* no Remote Script answered (the Live page says where to get it) */
         g = pc.live_none;
     else if (!strcmp(what, "theme"))       /* the screen's theme (ui.c THEMES) */
