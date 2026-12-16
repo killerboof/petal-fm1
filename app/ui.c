@@ -2385,25 +2385,52 @@ static void draw_status(void)
     if (ui.sustain)
         x += tag(x, 0, ui.sus_lock ? "SUS LOCK" : "SUSTAIN", K_HOT_T, K_HOT) + 4;
     if (eng_mod_val())
-        tag(x, 0, "MOD", K_HOT_T, K_HOT);
-    if (pc.live_name[4][0]) {                    /* Live's selected track: its color, name, and R S M (arm, solo, mute) */
+        x += tag(x, 0, "MOD", K_HOT_T, K_HOT) + 4;
+    if (pc.live_name[4][0]) {                    /* Live's selected track: its color, name, and R S M (arm, solo, mute),
+                                                  * in the room the tags leave: the badges go first, then the name
+                                                  * shortens, then the track goes (the tags say what is held now) */
         static const char *const BADGE[3] = {"R", "S", "M"};
         static const uint8_t BIT[3] = {LIVE_T_ARM, LIVE_T_SOLO, LIVE_T_MUTE};
-        int i;
+        int i, nb = 0, show[3] = {0, 0, 0};
+        int32_t room = 236 - (x + 2), need, xr;
+        int stripe = (pc.live_tflags & LIVE_T_COLOR) != 0;
         put_s(t, pc.live_name[4][0] == '*' ? pc.live_name[4] + 1 : pc.live_name[4]);   /* (an older script's armed '*') */
         t[12] = 0;
-        x = 236 - text_w(&FONT_XS, t);
-        text_r(236, vc(&FONT_XS, 0, 15), &FONT_XS, t, pc.live_tflags & LIVE_T_MUTE ? K_DIM : K_TEXT);
-        if (pc.live_tflags & LIVE_T_COLOR) {
-            x -= 7;
-            cv_round(x, 2, 4, 12, 2, pc.live_tcol);
-        }
         for (i = 0; i < 3; i++)
-            if (pc.live_tflags & BIT[i]) {
-                int32_t w = text_w(&FONT_XS, BADGE[i]) + 10;
-                x -= w + 3;
-                tag(x, 0, BADGE[i], i == 0 ? K_HOT : i == 1 ? K_COOL_T : K_LINE, i == 0 ? K_ON_HOT : i == 1 ? K_COOL_D : K_TEXT);
+            if (pc.live_tflags & BIT[i])
+                show[i] = 1, nb++;
+        for (;;) {
+            need = text_w(&FONT_XS, t) + (stripe ? 7 : 0);
+            for (i = 0; i < 3; i++)
+                if (show[i])
+                    need += text_w(&FONT_XS, BADGE[i]) + 13;
+            if (need <= room)
+                break;
+            if (nb) {                            /* the badges first, M then S then R */
+                for (i = 2; i >= 0 && !show[i]; i--)
+                    ;
+                show[i] = 0, nb--;
+            } else if (strlen(t) > 5u) {         /* then the name, to five letters */
+                t[strlen(t) - 1u] = 0;
+            } else {
+                t[0] = 0;                        /* then nothing: no room */
+                break;
             }
+        }
+        if (t[0]) {
+            xr = 236 - text_w(&FONT_XS, t);
+            text_r(236, vc(&FONT_XS, 0, 15), &FONT_XS, t, pc.live_tflags & LIVE_T_MUTE ? K_DIM : K_TEXT);
+            if (stripe) {
+                xr -= 7;
+                cv_round(xr, 2, 4, 12, 2, pc.live_tcol);
+            }
+            for (i = 0; i < 3; i++)
+                if (show[i]) {
+                    int32_t w = text_w(&FONT_XS, BADGE[i]) + 10;
+                    xr -= w + 3;
+                    tag(xr, 0, BADGE[i], i == 0 ? K_HOT : i == 1 ? K_COOL_T : K_LINE, i == 0 ? K_ON_HOT : i == 1 ? K_COOL_D : K_TEXT);
+                }
+        }
     }
     cv_blit(0, STAT_Y);
 }
