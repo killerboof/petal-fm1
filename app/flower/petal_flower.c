@@ -47,6 +47,8 @@ static struct {
     uint16_t live_bar, live_tempo10, live_tcol;   /* Live's song position (bar), tempo x 10, track color (RGB565) */
     uint8_t live_beat, live_pos, live_tflags;     /* live_pos: a position came; live_tflags: LIVE_T_* */
     uint8_t live_ver, live_state, live_warned;    /* the Remote Script's protocol (0: none said), LIVE_S_*, told once */
+    uint8_t live_none;                            /* no Remote Script answered LIVE_NONE_MS after hello (told once) */
+    uint32_t hello_t;
     uint8_t live_val[4], live_seen, live_root, live_scale, live_page;
     uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
     uint32_t session;
@@ -529,9 +531,12 @@ static void pc_live_hello(void)
 {
     uint8_t f[7] = {0xF0, 0x7D, 0x50, 0x54, 0x04, LIVE_PROTO, 0xF7};   /* hello, with the protocol */
     pc.session = plat_usb_session();
-    pc.live_ver = pc.live_warned = 0;
+    pc.live_ver = pc.live_warned = pc.live_none = 0;
+    pc.hello_t = plat_ms();
     if (proj.live_link) plat_sysex_send(f, 7);
 }
+#define LIVE_NONE_MS 4000u               /* this long after hello without a word from Live: no Remote Script */
+static int pc_live_missing(void) { return proj.live_link && !pc.live_seen && pc.live_none; }
 static void pc_live_poll(void)
 {
     if (!proj.live_link) return;
@@ -540,6 +545,10 @@ static void pc_live_poll(void)
         if (pc.session) { pc.live_seen = 0; pc_live_hello(); pc_live_send_key(); }
     }
     if (pc.live_root != proj.root || pc.live_scale != proj.scale) pc_live_send_key();
+    if (pc.session && !pc.live_seen && !pc.live_none && plat_ms() - pc.hello_t >= LIVE_NONE_MS) {
+        pc.live_none = 1;                /* nothing from Live: no Remote Script (or Live closed); said once */
+        warn("NO REMOTE SCRIPT", "SEE THE LIVE PAGE");
+    }
 }
 int app_sysex(const uint8_t *p, uint32_t n)
 {

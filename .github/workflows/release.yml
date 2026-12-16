@@ -88,6 +88,9 @@ jobs:
         fi
         # the firmware described for hubs (base/docs/FIRMWARE-JSON.md), from the build with Bluetooth
         cp app/build/firmware.json build/release-assets/
+        # PETAL's Remote Script for Ableton Live, beside the firmware it speaks to: one name on every release, so
+        # releases/latest/download/PETAL-RemoteScript.zip is always the newest
+        (cd live && zip -qr ../build/release-assets/PETAL-RemoteScript.zip PETAL -x 'PETAL/__pycache__/*')
       test: |
         set -euo pipefail
         pkg=ctl

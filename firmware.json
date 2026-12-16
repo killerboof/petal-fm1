@@ -5,7 +5,7 @@
   "author": "Christian Lunn (PETAL), on CTL-1 by Charles Vestal",
   "license": "GPL-3.0",
   "tagline": "FM-1 Live Controller: the Ableton Live controller for the FM-1",
-  "description": "PETAL turns the M-VAVE FM-1 into an Ableton Live controller: PLAY and REC run Live's transport, the knobs reach the selected device's first 16 parameters with Live's own values on screen, tracks step, scenes launch, clips quantize, key and tempo stay in sync (with the PETAL Remote Script). It plays chords from eleven buttons you shape (CoralFlower's model), a bass line and Euclidean drums, each on its own MIDI channel, over USB and Bluetooth. MIDI only: no sounds of its own.",
+  "description": "PETAL turns the M-VAVE FM-1 into an Ableton Live controller: PLAY and REC run Live's transport, the knobs reach the selected device's first 16 parameters with Live's own values on screen, tracks step, scenes launch, clips quantize, key and tempo stay in sync. Needs the PETAL Remote Script for Live: PETAL-RemoteScript.zip on the GitHub release. It plays chords from eleven buttons you shape (CoralFlower's model), a bass line and Euclidean drums, each on its own MIDI channel, over USB and Bluetooth. MIDI only: no sounds of its own.",
   "tags": ["controller", "midi", "chords", "sequencer"],
   "install": "https://github.com/killerboof/petal-fm1/releases/latest",
   "site": "https://github.com/killerboof/petal-fm1",

@@ -33,13 +33,15 @@ PETAL turns a pocket keyboard into a Live controller. Start, stop and record fro
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.7.0.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
+**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.7.1.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
 
-**2. Add the Remote Script.** On this page press **Code**, then **Download ZIP**, and unzip it. Quit Live, then in Terminal:
+**2. Add the Remote Script.** Download **[PETAL-RemoteScript.zip](../../releases/latest/download/PETAL-RemoteScript.zip)** (it comes with every release, next to the firmware) and unzip it. Quit Live, then move the **PETAL** folder into the **Remote Scripts** folder of your User Library (usually `~/Music/Ableton/User Library/Remote Scripts`; create it if it is not there). In Terminal, from your Downloads:
 
 ```sh
-cp -R ~/Downloads/petal-fm1-petal/live/PETAL ~/Music/Ableton/"User Library"/"Remote Scripts"/
+mkdir -p ~/Music/Ableton/"User Library"/"Remote Scripts" && cp -R ~/Downloads/PETAL ~/Music/Ableton/"User Library"/"Remote Scripts"/
 ```
+
+Use the firmware and the Remote Script from the same release. If your User Library is on an external drive, plug it in before you open Live: Live forgets the PETAL Control Surface when it opens without it.
 
 **3. Turn on the link.** Open Live and set it up as below. On the FM-1 press **EDIT**, turn **SELECT** to the *Ableton Live* page, and set **KNOB 3** to **On+PLAY**. The **LIVE** tag on the FM-1 turns green when Live answers.
 

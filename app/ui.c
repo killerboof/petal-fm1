@@ -2059,8 +2059,15 @@ static void draw_sound(void)                     /* MIDI: channels, Ableton Live
         if (!proj.live_link)
             cv_text(12, 22, &FONT_XS, "Live link off: KNOB 3 turns it on", K_DIM);
         else
-            cv_text(12, 22, &FONT_XS, pc.live_seen ? "Linked: key, scale and the Live bank" : "Waiting for the PETAL script",
-                    pc.live_seen ? K_COOL_D : K_HOT);
+            cv_text(12, 22, &FONT_XS, pc.live_seen ? "Linked: key, scale and the Live bank" : pc_live_missing() ?
+                    "No answer from Live" : "Waiting for the PETAL script", pc.live_seen ? K_COOL_D : K_HOT);
+        if (pc_live_missing()) {                 /* no script: where to get it, and the step in Live */
+            cv_text(12, 40, &FONT_XS, "Live needs the PETAL Remote Script:", K_TEXT);
+            cv_text(12, 56, &FONT_XS, "PETAL-RemoteScript.zip from the", K_DIM);
+            cv_text(12, 70, &FONT_XS, "release on github.com/killerboof/petal-fm1", K_DIM);
+            cv_text(12, 88, &FONT_XS, "Live: Settings, MIDI, Control Surface PETAL", K_DIM);
+            return;
+        }
         b = put_s(t, "Track ");
         put_s(b, pc.live_name[4][0] ? pc.live_name[4] : "-");
         cv_text(12, 40, &FONT_XS, t, K_DIM);
@@ -2130,6 +2137,7 @@ static void draw_main(void)
             h = hash(h, (uint32_t)(uint8_t)*pc_voct(j));
         }
         h = hash(h, (uint32_t)ui.mpage | (uint32_t)ui.live_bank << 2 | (uint32_t)proj.live_link << 3 | (uint32_t)pc.live_seen << 4 |
+                        (uint32_t)pc.live_none << 5 |
                         (uint32_t)proj.raw_ch << 14 | (uint32_t)proj.rec_tight << 19 | (uint32_t)proj.swing << 20 |
                         (uint32_t)pc.held_mod << 22 | (uint32_t)pc.live_page << 24);
         for (j = 0; j < 11; j++)

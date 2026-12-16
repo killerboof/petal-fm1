@@ -2,7 +2,7 @@
 
 # PETAL cheat sheet
 
-**The Ableton Live controller for your FM-1.** MIDI only: chords on channel 1, bass on 2, drums on 10. Everything here is on the FM-1 itself; the Live parts need the [PETAL Remote Script](../README.md#set-up-ableton-live) and **Live link** on.
+**The Ableton Live controller for your FM-1.** MIDI only: chords on channel 1, bass on 2, drums on 10. Everything here is on the FM-1 itself; the Live parts need the PETAL Remote Script ([PETAL-RemoteScript.zip](https://github.com/killerboof/petal-fm1/releases/latest/download/PETAL-RemoteScript.zip), from the same release as the firmware) and **Live link** on.
 
 <img src="images/control-map.png" alt="Control map: which FM-1 control does what in Ableton Live" width="100%">
 
