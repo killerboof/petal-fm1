@@ -39,6 +39,7 @@ void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH
 #define LIVE_CC_PAGE 112u                /* the Live bank's page 0..3 (the device's parameters 1-4, 5-8, 9-12, 13-16):
                                           * both ways, the FM-1 turning it, Live answering on hello and a new device */
 #define LIVE_PAGES 4u
+#define LIVE_CC_QUANT 113u               /* 127: quantize the clip selected in Live (to Live's Record Quantization, 1/16 if off) */
 uint16_t engine_ext_bpm(void);           /* the tempo of the MIDI clock heard (0: none for 1 s) */
 void pc_transport(int start);            /* MIDI Start / Stop, or PLAY: the chord engine's grid */
 

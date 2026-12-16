@@ -49,7 +49,7 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 | PRESETS | the page: parameters 1-4, 5-8, 9-12, 13-16 (LIVE P1 to P4 on screen). A new device starts on page 1 |
 | REC | tap: arm or disarm the selected track |
 | ALGORITHM | select track |
-| SAVE | launch the selected scene |
+| SAVE | tap: launch the selected scene; hold 1 s: quantize the selected clip |
 
 ## Chords, in detail
 

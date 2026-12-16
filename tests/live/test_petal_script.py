@@ -8,7 +8,12 @@ from contextlib import contextmanager
 fwd = []
 Live = types.ModuleType("Live"); Live.MidiMap = types.SimpleNamespace(
     forward_midi_cc=lambda h, m, ch, cc: fwd.append((ch, cc)))
+Live.Song = types.SimpleNamespace(RecordingQuantization=types.SimpleNamespace(rec_q_no_q=0, rec_q_quarter=1, rec_q_eight=2,
+                                                                            rec_q_sixtenth=5))
 sys.modules["Live"] = Live
+class Clip:
+    def __init__(s, name): s.name = name; s.quantized = []
+    def quantize(s, grid, amount): s.quantized.append((grid, amount))
 fw = types.ModuleType("_Framework"); csm = types.ModuleType("_Framework.ControlSurface")
 class ControlSurface:
     def __init__(self, c): self._c_instance = c; self.sent = []; self.msgs = []
@@ -49,7 +54,9 @@ class Song:
                             Track("Drums", None)]
         s.scenes = [Scene("Intro"), Scene("Verse"), Scene("Chorus")]
         s.tracks = s.visible_tracks
-        s.view = types.SimpleNamespace(selected_track=s.visible_tracks[0], selected_scene=s.scenes[0])
+        s.view = types.SimpleNamespace(selected_track=s.visible_tracks[0], selected_scene=s.scenes[0], detail_clip=None,
+                                       highlighted_clip_slot=None)
+        s.midi_recording_quantization = 0
     @property
     def scale_name(s): return s._scale
     @scale_name.setter
@@ -76,7 +83,7 @@ for live12 in (True, False):
     song = Song(live12); c = types.SimpleNamespace(song_=song, handle=lambda: 7)
     p = Petal(c); p.sent.clear(); fwd.clear()
     p.build_midi_map(1)
-    check(fwd == [(15, cc) for cc in range(102, 113)], "the FM-1's controllers forwarded: channel 16, CC 102..112")
+    check(fwd == [(15, cc) for cc in range(102, 114)], "the FM-1's controllers forwarded: channel 16, CC 102..113")
     p.update_display(); check(p.sent == [], "nothing sent before the FM-1 says hello")
     p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 0xF7))
     maj = mask_of((0,2,4,5,7,9,11))
@@ -117,6 +124,16 @@ for live12 in (True, False):
     check(all(len(s) == 7 for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] < 4), "page 4: all four knobs empty")
     p.sent.clear(); p.handle_sysex((0xF0,0x7D,0x50,0x54,0x04,0xF7)); check((0xBF,112,3) in p.sent, "hello: Live sends its page to the FM-1")
     p.receive_midi((0xBF, 112, 0)); p.update_display()
+    # quantize the selected clip (CC 113)
+    p.msgs.clear(); p.receive_midi((0xBF, 113, 127))
+    check(any("no clip" in m for m in p.msgs), "CC 113, no clip selected: said so, nothing else")
+    slot_clip = Clip("Slot clip"); song.view.highlighted_clip_slot = types.SimpleNamespace(has_clip=True, clip=slot_clip)
+    p.receive_midi((0xBF, 113, 127)); check(slot_clip.quantized == [(5, 1.0)], "the selected slot's clip: to 1/16 (Record Quantization off)")
+    dc = Clip("Detail clip"); song.view.detail_clip = dc; song.midi_recording_quantization = 2
+    p.receive_midi((0xBF, 113, 127)); check(dc.quantized == [(2, 1.0)] and len(slot_clip.quantized) == 1,
+                                            "the clip in Clip View first, to Live's Record Quantization (1/8)")
+    p.receive_midi((0xBF, 113, 0)); check(len(dc.quantized) == 1, "CC 113 = 0: nothing")
+    song.view.detail_clip = None; song.view.highlighted_clip_slot = None; song.midi_recording_quantization = 0
     # track, scene, launch, play
     p.sent.clear(); p.receive_midi((0xBF, 106, 65)); check(song.view.selected_track.name == "Bass", "CC 106 = 65: the next track")
     p.update_display(); check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,4) and bytes(s[6:-1]) == b"Bass" for s in p.sent)

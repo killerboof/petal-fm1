@@ -233,6 +233,18 @@ midi USB BF 70 00
 expect live_page 0
 midi USB BF 70 09
 expect live_page 0
+# SAVE held a second on the LIVE bank: quantize the clip selected (CC 113), no scene launched; a tap still launches
+out
+press SAVE
+wait 1100
+expect_out USB BF 71 7F
+release SAVE
+wait 50
+expect_no_out USB BF 6C 7F
+out
+tap SAVE
+expect_out USB BF 6C 7F
+expect_no_out USB BF 71 7F
 spin ALGO -1
 expect_out USB BF 6A 3F
 expect_no_out USB BF 6B 3F

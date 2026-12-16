@@ -1018,7 +1018,7 @@ static void button_up(int b)
     case B_GLO: set_view(V_SETUP); break;
     case B_SAVE:
         if (ui.save_long)
-            break;                       /* held: started Bluetooth, no save */
+            break;                       /* held: started Bluetooth, or (LIVE bank) quantized; no save, no launch */
         if (ui.view == V_PLAY && ui.live_bank) {   /* Live bank: launch the scene selected */
             pc_live_cc_out(LIVE_CC_LAUNCH, 127);
             say("LIVE", "LAUNCH SCENE");
@@ -1181,6 +1181,13 @@ static void input(void)
             plat_ble_start();
             say("BLUETOOTH", "STARTING");
         }
+    }
+    if (ui.view == V_PLAY && ui.live_bank && (btn >> B_SAVE & 1u) && !ui.save_long &&
+        plat_ms() - ui.save_t >= SAVE_HOLD_MS) {  /* SAVE held on the LIVE bank: quantize the clip selected */
+        ui.save_long = 1;
+        pc_live_cc_out(LIVE_CC_QUANT, 127);
+        put_s(ui.last, "Live: quantize clip");
+        say("LIVE", "QUANTIZE CLIP");
     }
     if ((e = plat_enc(EN_ALGO)) != 0 && ui.view == V_PLAY && ui.live_bank) {   /* Live bank: the track */
         pc_live_cc_out(LIVE_CC_TRACK, e > 0 ? 65u : 63u);

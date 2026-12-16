@@ -10,6 +10,7 @@ The protocol (PETAL firmware, app/chord/petal_chord.c):
   channel 16: CC 102..105 the Live bank's knobs (to Live relative, 64 + the turn; to the FM-1 the value 0..127),
               112 the Live bank's page 0..3 (parameters 1-4, 5-8, 9-12, 13-16; both ways: the FM-1 turns it, Live
               sends it on hello and resets it to 0 for a new device), 111 = 127 arm the selected track or disarm it,
+              113 = 127 quantize the selected clip (to Live's Record Quantization, 1/16 when that is off),
               106 track and 107 scene (65 next, 63 back),
               108 = 127 launch the scene selected, 109 = 127 play / stop, 110 = 127 record (arms the selected track if
               none is, Record on, plays) or, recording, Record off
@@ -23,7 +24,7 @@ from _Framework.ControlSurface import ControlSurface
 
 SX = (0xF0, 0x7D, 0x50, 0x54)
 CH = 15
-CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC, CC_ARM, CC_PAGE = 102, 106, 107, 108, 109, 110, 111, 112
+CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC, CC_ARM, CC_PAGE, CC_QUANT = 102, 106, 107, 108, 109, 110, 111, 112, 113
 PAGES = 4
 HOLD_S = 0.4                           # a knob turned on the FM-1: its value is not sent back until then
 
@@ -73,7 +74,7 @@ class Petal(ControlSurface):
     # ---- MIDI from the FM-1
     def build_midi_map(self, midi_map_handle):
         ControlSurface.build_midi_map(self, midi_map_handle)
-        for cc in range(CC0, CC_PAGE + 1):
+        for cc in range(CC0, CC_QUANT + 1):
             Live.MidiMap.forward_midi_cc(self._c_instance.handle(), midi_map_handle, CH, cc)
 
     def receive_midi(self, midi_bytes):
@@ -131,6 +132,8 @@ class Petal(ControlSurface):
             self._names_sent = None        # (the new page's names and values go to the FM-1 at once)
             self._hold = [0.0] * 4
             self.show_message("PETAL: parameters %d-%d" % (1 + 4 * self._page, 4 + 4 * self._page))
+        elif cc == CC_QUANT and v:
+            self._quantize(song)
         elif cc == CC_ARM and v:
             self._arm(song)
         elif cc == CC_REC and v:           # REC: record now (arm a track if none is, Record on, play), or stop recording
@@ -147,6 +150,23 @@ class Petal(ControlSurface):
         p.value = float(max(lo, min(hi, x)))
         self._hold[i] = time.time() + HOLD_S
         self._vals_sent[i] = self._val(p)  # (the FM-1 shows the turn already)
+
+    def _quantize(self, song):
+        clip = song.view.detail_clip       # the clip open in Live's Clip View, else the selected slot's
+        if clip is None:
+            slot = song.view.highlighted_clip_slot
+            clip = slot.clip if slot is not None and slot.has_clip else None
+        if clip is None:
+            self.show_message("PETAL: no clip selected to quantize")
+            self.log_message("PETAL: QUANTIZE: no clip")
+            return
+        rq = Live.Song.RecordingQuantization
+        grid = song.midi_recording_quantization
+        if grid == rq.rec_q_no_q:          # Record Quantization off: 1/16
+            grid = rq.rec_q_sixtenth
+        clip.quantize(grid, 1.0)
+        self.show_message("PETAL: quantized %s" % clip.name)
+        self.log_message("PETAL: QUANTIZE: %s to %s" % (clip.name, grid))
 
     def _arm(self, song):
         t = song.view.selected_track
