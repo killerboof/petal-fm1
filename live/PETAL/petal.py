@@ -109,6 +109,7 @@ class Petal(ControlSurface):
             self._mix = 0                  # MIX: 0 volume, 1 pan, 2 send A, 3 send B
             self._extra_sent = None        # the title, the four tracks' and scenes' names, colours, the grid last sent
             self._announced = False
+            self._abs_last = 0             # (an older FM-1's page 0..3: the last, to tell its turn)
             self._linked = False
             self.show_message("PETAL: waiting for the FM-1 (MIDI page 2, Live link On)")
 
@@ -358,6 +359,10 @@ class Petal(ControlSurface):
             return [[None] * 4]
         pages = []
         banks = None
+        n_macros = prop(dev, "visible_macro_count")
+        if n_macros is not None and prop(dev, "can_have_chains", False):   # a Rack: its macros on view, no more
+            ms = list(dev.parameters)[1:1 + int(n_macros)]
+            return [ms[i:i + 4] + [None] * (4 - len(ms[i:i + 4])) for i in range(0, len(ms), 4)] or [[None] * 4]
         if _live_banks is not None:
             try:
                 banks = _live_banks(dev)
@@ -382,13 +387,13 @@ class Petal(ControlSurface):
 
     def _page_turn(self, song, v):
         """CC 112: from protocol 8 relative (65 next, 63 back); before it the page 0..3 itself"""
-        if v not in (63, 65):              # (an older FM-1: the page itself, not sent back)
-            self._dev = song.view.selected_track.view.selected_device
-            self._page = self._page_sent = v
-            self._names_sent = self._extra_sent = None
-            self._hold = [0.0] * 4
-            return
-        elif self._view == V_MIX:
+        if v not in (63, 65):              # (an FM-1 counting 0..3 round itself: its turn is the step from the last)
+            step = (v - self._abs_last) % 4 if self._abs_last is not None else 0
+            self._abs_last = v
+            if step not in (1, 3):
+                return
+            v = 65 if step == 1 else 63
+        if self._view == V_MIX:
             self._mix = (self._mix + (1 if v == 65 else -1)) % 4
         else:                              # LIVE: the page; past the last (or before the first) the next device
             track = song.view.selected_track

@@ -57,6 +57,7 @@ static struct {
     uint8_t hello_pending;                        /* hello sent, the script's protocol not back yet */
     uint8_t hellos;                               /* (hellos sent: the tests count them) */
     uint32_t hello_t;
+    uint8_t hello_retry;                          /* (hellos again while Live talks but its version never came) */
     uint8_t live_val[4], live_seen, live_root, live_scale, live_page;
     uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
     uint32_t session;
@@ -556,12 +557,18 @@ static void pc_live_poll(void)
     if (!proj.live_link) return;
     if (plat_usb_session() != pc.session) {
         pc.session = plat_usb_session();
-        if (pc.session) { pc.live_seen = 0; pc_live_hello(); pc_live_send_key(); }
+        if (pc.session) { pc.live_seen = 0; pc.hello_retry = 0; pc_live_hello(); pc_live_send_key(); }
     }
     if (pc.live_root != proj.root || pc.live_scale != proj.scale) pc_live_send_key();
     if (pc.session && !pc.live_seen && !pc.live_none && plat_ms() - pc.hello_t >= LIVE_NONE_MS) {
         pc.live_none = 1;                /* nothing from Live: no Remote Script (or Live closed); said once */
         warn("NO REMOTE SCRIPT", "SEE THE LIVE PAGE");
+    }
+    /* Live talks but its version never came (the first hello lost while Live was still opening the port after a
+       reboot): ask again, a few times, so the pages are the device's own and not the old fixed four */
+    if (pc.session && pc.live_seen && !pc.live_ver && pc.hello_retry < 5 && plat_ms() - pc.hello_t >= 2000u) {
+        pc.hello_retry++;
+        pc_live_hello();
     }
 }
 int app_sysex(const uint8_t *p, uint32_t n)

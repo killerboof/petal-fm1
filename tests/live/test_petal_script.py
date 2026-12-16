@@ -127,23 +127,22 @@ for live12 in (True, False):
     p.sent.clear()
     song.visible_tracks[0].view.selected_device.parameters[2].value = 1.0; p.update_display()
     check((0xBF,103,127) in p.sent, "a value changed in Live: sent to the FM-1's knob")
-    # the Live bank's pages (CC 112): parameters 1-4, 5-8, 9-12, 13-16
+    # the Live bank's pages (CC 112) from an FM-1 counting 0..3 round itself (before protocol 8): each change is a turn
     dev = song.view.selected_track.view.selected_device
     p.sent.clear(); p.receive_midi((0xBF, 112, 1)); p.update_display()
     check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and bytes(s[6:-1]) == b"P5" for s in p.sent), "page 2: parameter 5 (P5) on knob 1")
-    check(not any(s[:3] == (0xBF,112,1) for s in p.sent), "the FM-1's page is not echoed back")
+    check((0xBF,112,1) in p.sent, "Live's page back to the FM-1")
     p.receive_midi((0xBF, 102, 65)); check(abs(dev.parameters[5].value - 1.0 / 127) < 1e-9, "knob 1 on page 2 turns parameter 5")
     p.sent.clear(); p.receive_midi((0xBF, 112, 2)); p.update_display()
     names = {s[5]: bytes(s[6:-1]) for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03)}
     check(names.get(0) == b"P9" and names.get(2) == b"" and names.get(3) == b"", "page 3: P9, P10, then empty knobs")
     p.receive_midi((0xBF, 104, 65)); check(True, "a knob with no parameter: nothing happens, no error")
     p.receive_midi((0xBF, 112, 3)); p.sent.clear(); p.update_display()
-    check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and bytes(s[6:-1]) == b"P9" for s in p.sent),
-          "an older FM-1's page 4 past this device's 3 pages: its last page")
-    p.sent.clear(); p.handle_sysex((0xF0,0x7D,0x50,0x54,0x04,0xF7)); check((0xBF,112,2) in p.sent, "hello: Live sends its page to the FM-1")
-    p.receive_midi((0xBF, 112, 0)); p.update_display()
+    check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and bytes(s[6:-1]) == b"Filter Freq" for s in p.sent),
+          "its count 3 again: past this device's 3 pages (the track's only device), page 1 again")
+    p.sent.clear(); p.handle_sysex((0xF0,0x7D,0x50,0x54,0x04,0xF7)); check((0xBF,112,0) in p.sent, "hello: Live sends its page to the FM-1")
     # the values as Live shows them (SysEx 03, 7..10), the position and tempo (05), the track's color and flags (06)
-    song.view.selected_track = song.visible_tracks[0]; p.receive_midi((0xBF, 112, 0)); p.sent.clear(); p.update_display()
+    song.view.selected_track = song.visible_tracks[0]; p._page = 0; p.sent.clear(); p.update_display()
     vt = {s[5]: bytes(s[6:-1]) for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] >= 7}
     ff = song.visible_tracks[0].view.selected_device.parameters[1]
     p.sent.clear(); p._vtxt_sent = [None] * 4; p.update_display()
@@ -192,7 +191,7 @@ for live12 in (True, False):
     p.receive_midi((0xBF, 106, 65)); p.receive_midi((0xBF, 106, 65)); check(song.view.selected_track.name == "Drums", "the last track: it stays")
     p.update_display(); check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and len(s) == 7 for s in p.sent), "no device: empty names")
     p.receive_midi((0xBF, 106, 63)); check(song.view.selected_track.name == "Bass", "CC 106 = 63: back")
-    p.receive_midi((0xBF, 112, 2)); p.update_display(); p.sent.clear(); p.receive_midi((0xBF, 106, 63)); p.update_display()
+    p.update_display(); p._page_sent = 1; p.sent.clear(); p.receive_midi((0xBF, 106, 63)); p.update_display()
     check((0xBF,112,0) in p.sent, "another device: back to page 1, and the FM-1 told")
     check(any(s[:6] == (0xF0,0x7D,0x50,0x54,0x03,0) and bytes(s[6:-1]) == b"Filter Freq" for s in p.sent), "with its first four names")
     p.receive_midi((0xBF, 106, 65))

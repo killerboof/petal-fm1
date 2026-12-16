@@ -32,6 +32,9 @@ class Param:
     def str_for_value(s, v): return "%.2f" % v
 class Device:
     def __init__(s, name, n): s.name = name; s.parameters = [Param("Device On", 0, 1, 1, True)] + [Param("%s %d" % (name[:2], i)) for i in range(1, n + 1)]
+class Rack(Device):                    # an Audio Effect Rack: 16 macros, 8 of them on view
+    can_have_chains = True
+    def __init__(s, name, shown): Device.__init__(s, name, 16); s.visible_macro_count = shown
 class Clip:
     def __init__(s, color=0x40A0FF): s.color, s.is_playing, s.is_triggered, s.is_recording, s.name = color, False, False, False, "c"
 class Slot:
@@ -102,6 +105,22 @@ for banks in (False, True):
     p.receive_midi((0xBF, 112, 63)); p.sent.clear(); p.update_display()
     check(song.view.selected_track.view.selected_device.name == "Operator" and names(p).get(11) == "Operator 3/3",
           "back before the first: the device before, its last page")
+    # a Rack with 8 macros showing: two pages, Macro 1-4 and 5-8, never the 8 hidden
+    tr = song.visible_tracks[0]; rack = Rack("Audio Effect Rack", 8); tr.devices.append(rack); song.view.select_device(rack)
+    p.sent.clear(); p.update_display()
+    check(names(p).get(11).endswith(" 1/2") and names(p).get(0) == "Au 1", "a Rack, 8 macros on view: 2 pages, %r" % names(p).get(11))
+    p.receive_midi((0xBF, 112, 65)); p.sent.clear(); p.update_display()
+    check(names(p).get(0) == "Au 5" and names(p).get(3) == "Au 8", "its page 2: macros 5-8")
+    p.receive_midi((0xBF, 112, 65)); p.update_display()
+    check(tr.view.selected_device.name == "Operator", "past page 2: round to the first device, no empty pages")
+    rack.visible_macro_count = 16; song.view.select_device(rack); p.sent.clear(); p.update_display()
+    check(names(p).get(11).endswith(" 1/4"), "16 macros on view: 4 pages")
+    # an FM-1 before protocol 8 (absolute 0..3): each change a step, so the pages are the device's own
+    rack.visible_macro_count = 8; p.receive_midi((0xBF, 112, 1)); p.sent.clear(); p.update_display()
+    check(names(p).get(0) == "Au 5" and (0xBF, 112, 1) in p.sent, "older FM-1, 0 to 1: page 2")
+    p.receive_midi((0xBF, 112, 2)); p.update_display()
+    check(tr.view.selected_device.name == "Operator", "older FM-1, 1 to 2: past the Rack's 2 pages, the next device")
+    tr.devices.remove(rack); song.view.select_device(tr.devices[0]); p._abs_last = 0
     # MIX
     p.receive_midi((0xBF, 118, 2)); p.sent.clear(); p.update_display()
     n = names(p)
