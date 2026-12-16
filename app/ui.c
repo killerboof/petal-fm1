@@ -2519,8 +2519,12 @@ static void draw_status(void)
                 for (i = 2; i >= 0 && !show[i]; i--)
                     ;
                 show[i] = 0, nb--;
-            } else if (strlen(t) > 5u) {         /* then the name, to five letters */
-                t[strlen(t) - 1u] = 0;
+            } else if (t[0] && t[1] && t[2] && t[3] && t[4] && t[5]) {   /* then the name, to five letters (no
+                                                                 * strlen: the device's toolchain has no libc) */
+                int n = 5;
+                while (t[n + 1])
+                    n++;
+                t[n] = 0;
             } else {
                 t[0] = 0;                        /* then nothing: no room */
                 break;
