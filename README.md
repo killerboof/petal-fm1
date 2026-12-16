@@ -35,7 +35,7 @@ PETAL turns a pocket keyboard into a Live controller. Start, stop and record fro
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.8.2.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
+**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.8.3.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
 
 **2. Add the Remote Script.** Download **[PETAL-RemoteScript.zip](../../releases/latest/download/PETAL-RemoteScript.zip)** (it comes with every release, next to the firmware) and unzip it. Quit Live, then move the **PETAL** folder into the **Remote Scripts** folder of your User Library (usually `~/Music/Ableton/User Library/Remote Scripts`; create it if it is not there). In Terminal, from your Downloads:
 
@@ -71,7 +71,8 @@ Use the firmware and the Remote Script from the same release. If your User Libra
 | SEQ (hold) | Session Record on or off, for the length set on the MIDI page (Rec length: Free, 1, 2, 4 or 8 bars) | Live link on, any page. A tap still opens SEQ |
 | EDIT (hold) | Automation Arm on or off | Live link on, any page. A tap still opens MIDI |
 | GLO (hold) | Metronome on or off | Live link on, any page. A tap still opens Setup |
-| SELECT | Bank D, then the **LIVE**, **MIX** and **SESSION** pages (GLO page 3, KNOB 3: All, LIVE and MIX, or LIVE only) | Play page, Live link on |
+| FX (tap) | Switch between the banks tab (A to D) and the Live tab (**LIVE**, **MIX**, **SESSION**); each tab stays where you left it | Play page, Live link on. Hold on the banks tab: set the knobs' CC numbers |
+| SELECT | Move within the tab: banks A to D, or LIVE, MIX and SESSION (GLO page 3, KNOB 3: All, LIVE and MIX, or LIVE only) | Play page |
 | PRESETS | MIX: volume, pan, send A, send B. SESSION: select scene | On MIX and SESSION |
 | KNOB 1-4 | MIX: four tracks' level (or pan, sends). SESSION: the four columns' volume | On MIX and SESSION |
 | White keys | SESSION: launch the clip in the grid (4 keys per track, left to right) | On SESSION |
@@ -80,7 +81,7 @@ Use the firmware and the Remote Script from the same release. If your User Libra
 | White keys | Notes in your key and scale | |
 | LFO | Lock on / off | Hold: mod wheel |
 
-**Getting to the LIVE knob bank:** on the Play page (HOME), turn SELECT past bank D, or tap FX until the screen says LIVE.
+**Getting to the Live pages:** on the Play page (HOME), tap **FX**. The screen says LIVE; turn SELECT for MIX and SESSION. Tap FX again for the banks A to D.
 
 </details>
 

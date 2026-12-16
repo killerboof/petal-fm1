@@ -39,11 +39,11 @@
 | | Setup 2 · Touch | Velocity | Curve | Aftertouch | AT sens | next page |
 | | Setup 3 · Bluetooth, screen | Bluetooth device | **Theme** | **Live pages** | Bluetooth on/off | next page |
 
-On the Play page: **FX** tap steps the knob banks too; **FX hold** + a knob sets that knob's CC. Each bank's four knobs send CCs you can MIDI-map in Live; MASTER sends volume (CC 7).
+On the Play page: **SELECT** steps the knob banks A to D; **FX** tap switches to the Live tab (LIVE, MIX, SESSION) and back; **FX hold** + a knob sets that knob's CC. Each bank's four knobs send CCs you can MIDI-map in Live; MASTER sends volume (CC 7).
 
 ## The LIVE knob bank
 
-Turn **SELECT** past bank D on the Play page (Live link on):
+Tap **FX** on the Play page (Live link on) for the Live tab; tap FX again for the banks. SELECT moves within the tab:
 
 | Control | In Ableton Live |
 |---|---|
@@ -53,9 +53,9 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 | ALGORITHM | select track |
 | SAVE | tap: launch the selected scene; hold 1 s: quantize the selected clip |
 
-**MIX** (SELECT past LIVE): KNOB 1-4 four tracks' level; PRESETS volume, pan, send A, send B; ALGORITHM track; the keys still play.
+**MIX** (Live tab, SELECT once): KNOB 1-4 four tracks' level; PRESETS volume, pan, send A, send B; ALGORITHM track; the keys still play.
 
-**SESSION** (SELECT past MIX): the keys light up as Live's clips (playing lit, starting or recording blinking, stopped dim); white keys launch clips (4 keys per track, rows top to bottom), black keys 1-4 launch scene rows, 5-8 stop a track, 9 stop all, 10 tap tempo, 11 duplicate the selected clip; PRESETS scene, ALGORITHM track; KNOB 1-4 the columns' volume.
+**SESSION** (Live tab, SELECT twice): the keys light up as Live's clips (playing lit, starting or recording blinking, stopped dim); white keys launch clips (4 keys per track, rows top to bottom), black keys 1-4 launch scene rows, 5-8 stop a track, 9 stop all, 10 tap tempo, 11 duplicate the selected clip; PRESETS scene, ALGORITHM track; KNOB 1-4 the columns' volume.
 
 **Quick actions** (Live link on, any page; taps work as before): hold **HOME** Undo, **SEL** Redo, **ARP** Capture MIDI, **SEQ** Session Record, **EDIT** Automation Arm, **GLO** metronome. A line fills across the top bar while you hold; Live's answer shows when it's done.
 

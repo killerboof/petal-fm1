@@ -36,10 +36,7 @@ shot card.png
 key 4 up
 key 8 up
 key 11 up
-spin SELECT 1
-spin SELECT 1
-spin SELECT 1
-spin SELECT 1
+tap FX
 wait 2500
 shot screen-live-bank.png
 tap SEL

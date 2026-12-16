@@ -123,7 +123,10 @@ static struct {
     uint8_t setup_pg;                  /* Setup's pages (SELECT): 0 the settings, 1 Touch, 2 Bluetooth */
     uint8_t kpage;                     /* Keys' pages (SELECT): 0 key and layout, 1 chord keys and voicing, 2 bass */
     uint8_t mpage;                     /* MIDI's pages (SELECT): 0 programs and channels, 1 Live, 2 the drums */
-    uint8_t live_bank;                 /* Play, after D (the Live link on): 0 a bank, LV_DEVICE LIVE, LV_MIX, LV_SESSION */
+    uint8_t live_bank;                 /* Play: 0 the banks tab (A..D), else the Live tab's page: LV_DEVICE LIVE, LV_MIX,
+                                        * LV_SESSION (FX switches the tabs, SELECT moves within one) */
+    uint8_t live_last;                 /* the Live tab's page when last left (FX back to it) */
+    uint8_t fx_elsewhere;              /* FX pressed on another page: its release only shows Play */
     uint8_t lfo_down, lfo_mod;         /* LFO: down since lfo_t; past LFO_HOLD_MS it is the mod wheel (else a tap: LOCK) */
     uint8_t rec_down, rec_held;        /* REC with the link On+PLAY: down since rec_t; past REC_HOLD_MS all notes off */
     uint8_t rec_arm;                   /* .. pressed in the LIVE bank: a tap arms the track selected */
@@ -551,7 +554,7 @@ static const char *bt_status(void)
 #define FX_HOLD_MS 400u
 static int fx_cc(void)
 {
-    return ui.view == V_PLAY && (ui.btn >> B_FX & 1u) && (ui.fx_used || plat_ms() - ui.fx_t >= FX_HOLD_MS);
+    return ui.view == V_PLAY && !ui.live_bank && (ui.btn >> B_FX & 1u) && (ui.fx_used || plat_ms() - ui.fx_t >= FX_HOLD_MS);
 }
 /* the Keys page's other two: the button last pressed (its form and voicing); the bass and the button's octave */
 static const uint8_t KEYS_PAGE[2][NKNOBS] = {{K_CKEYS, K_PSTYLE, K_VROT, K_SECRET}, {K_BASS, K_BOCT, K_VSTYLE, K_NAMES}};
@@ -1002,7 +1005,7 @@ static void bank_to(int b)                     /* the knob bank, with a word on 
     mark_dirty();
 }
 
-/* the Live pages after D: LIVE (the device), MIX, SESSION, as many as the Live pages setting shows; Live is told */
+/* the Live tab (FX from the banks): LIVE (the device), MIX, SESSION, as many as the Live pages setting shows; Live is told */
 static int live_pages(void) { return proj.live_pages == 2u ? 1 : proj.live_pages == 1u ? 2 : 3; }
 static void live_view_to(int v)
 {
@@ -1077,7 +1080,8 @@ static void button_down(int b)
         ui.save_long = 0;
         break;
     case B_FX:
-        set_view(V_PLAY);                /* held: the knobs set the controller numbers; a tap: the next bank */
+        ui.fx_elsewhere = (uint8_t)(ui.view != V_PLAY);
+        set_view(V_PLAY);                /* held (banks tab): the knobs set the controller numbers; a tap: the other tab */
         ui.fx_used = 0;
         ui.fx_t = plat_ms();
         break;
@@ -1124,13 +1128,20 @@ static void button_up(int b)
         break;
     case B_FX:
         if (!ui.fx_used) {
-            if (ui.live_bank) {
+            if (ui.fx_elsewhere) {
+                ;                                /* (from another page: Play, as it was) */
+            } else if (ui.live_bank) {           /* the Live tab: back to the banks, as they were */
+                ui.live_last = ui.live_bank;
                 live_view_to(LV_NONE);
-                bank_to(0);
-            } else if (proj.bank == NBANKS - 1 && proj.live_link) {
-                live_view_to(LV_DEVICE);
+                {
+                    char bw[2] = {(char)('A' + proj.bank), 0};
+                    say_as("KNOB BANK", bw, 0);
+                }
+            } else if (proj.live_link) {         /* the banks: to the Live tab, the page it was on */
+                int v = ui.live_last ? ui.live_last : LV_DEVICE;
+                live_view_to(v > live_pages() ? live_pages() : v);
             } else {
-                bank_to((proj.bank + 1) % NBANKS);
+                warn("LIVE PAGES", "LINK OFF: EDIT, PAGE 2, KNOB 3");
             }
         }
         ui.touched = -1;
@@ -1263,17 +1274,11 @@ static void input(void)
     master_pot();
     if ((e = plat_enc(EN_SELECT)) != 0) {        /* the page's pages, as X0X (the dots on the knob row) */
         int d = e > 0 ? 1 : -1;
-        if (ui.view == V_PLAY && ui.live_bank) { /* LIVE, MIX, SESSION; back from LIVE: bank D */
-            if (d < 0 && ui.live_bank == LV_DEVICE) {
-                live_view_to(LV_NONE);
-                bank_to(NBANKS - 1);
-            } else if (d < 0) {
+        if (ui.view == V_PLAY && ui.live_bank) { /* the Live tab: LIVE, MIX, SESSION (FX: the banks) */
+            if (d < 0 && ui.live_bank > LV_DEVICE)
                 live_view_to(ui.live_bank - 1);
-            } else if (ui.live_bank < live_pages()) {
+            else if (d > 0 && ui.live_bank < live_pages())
                 live_view_to(ui.live_bank + 1);
-            }
-        } else if (ui.view == V_PLAY && d > 0 && proj.bank == NBANKS - 1 && proj.live_link) {
-            live_view_to(LV_DEVICE);             /* after D: the Live pages */
         } else if (ui.view == V_PLAY && proj.bank + d >= 0 && proj.bank + d < NBANKS) {
             bank_to(proj.bank + d);
         } else if (ui.view == V_SOUND) {         /* MIDI: its three pages, round */
@@ -2450,15 +2455,15 @@ static void knob_tag(char *t, int *dots, int *cur)
             put_u(put_s(t, "LIVE P"), pc.live_page + 1u);
         else
             put_s(t, ui.live_bank == LV_MIX ? "MIX" : "SESSION");
-        *dots = NBANKS + live_pages();
-        *cur = NBANKS + ui.live_bank - 1;
+        *dots = live_pages();                    /* (the Live tab's own dots) */
+        *cur = ui.live_bank - 1;
     } else if (ui.view == V_PLAY) {
         b[0] = ' ';
         b[1] = (char)('A' + proj.bank);
         b[2] = 0;
         if (fx_cc())
             put_s(b + 2, ": CC NUMBERS");
-        *dots = proj.live_link ? NBANKS + live_pages() : NBANKS;
+        *dots = NBANKS;
         *cur = proj.bank;
     } else if (ui.view == V_SEQ) {
         put_u(put_s(b, " "), ui.track + 1u);
@@ -2481,11 +2486,11 @@ static void footer_text(const char **a, const char **b, const char **c)
         if (ui.live_bank) {                      /* the Live pages: what the other controls do here */
             *a = ui.live_bank == LV_SESSION ? "PRESETS: SCENE" : ui.live_bank == LV_MIX ? "PRESETS: MIX" : "PRESETS: PAGE";
             *b = "ALGO: TRACK";
-            *c = ui.live_bank == LV_SESSION ? "KEYS: CLIPS" : "SAVE: LAUNCH";
+            *c = "FX: BANKS";
         } else {
-            *a = "SELECT, FX: BANK";
-            *b = "HOLD FX: SET CC";
-            *c = "ENV X2: SUS LOCK";
+            *a = "SELECT: BANK";
+            *b = proj.live_link ? "FX: LIVE PAGES" : "HOLD FX: SET CC";
+            *c = proj.live_link ? "HOLD FX: CC" : "ENV X2: SUS LOCK";
         }
         break;
     case V_SCALE:

@@ -185,13 +185,10 @@ sysex F0 7D 50 54 03 00 43 75 74 6F 66 66 F7
 expect live_name0 1
 midi USB BF 66 40
 expect live_val0 64
-# the Live bank (Play page, after D): KNOB 1 sends CC 102 on channel 16; PRESETS the page, ALGORITHM the track,
+# the Live tab (FX from the banks): KNOB 1 sends CC 102 on channel 16; PRESETS the page, ALGORITHM the track,
 # SAVE launches, PLAY is Live's transport (not the drums)
 tap HOME
-spin SELECT 1
-spin SELECT 1
-spin SELECT 1
-spin SELECT 1
+tap FX
 expect live_bank 1
 out
 # the knobs go to Live relative: 64 + the turn (Live's switches and lists step without fighting the knob)
@@ -339,7 +336,6 @@ tap EDIT
 spin K3 1
 expect live_link 2
 tap HOME
-spin SELECT -1
 expect live_bank 0
 out
 tap PLAY

@@ -11,8 +11,13 @@ tap HOME
 spin SELECT 1
 spin SELECT 1
 spin SELECT 1
-out
+expect bank 3
+# SELECT stops at D (the banks tab); FX: the Live tab
 spin SELECT 1
+expect live_bank 0
+expect bank 3
+out
+tap FX
 expect live_bank 1
 expect_out USB BF 76 01
 out
@@ -74,14 +79,21 @@ expect wlit4 1
 expect wlit2 0
 expect white_mid 9345
 expect type_backlit 0
-# back: SESSION, MIX, LIVE, then bank D
+# back: SESSION, MIX, LIVE; SELECT stops at LIVE; FX: the banks (D, as left), FX again: LIVE, the page left
 spin SELECT -1
 expect live_bank 2
 spin SELECT -1
 expect live_bank 1
 spin SELECT -1
+expect live_bank 1
+spin SELECT 1
+tap FX
 expect live_bank 0
 expect bank 3
+tap FX
+expect live_bank 2
+tap FX
+expect live_bank 0
 # the Live pages setting: LIVE only (GLO, page 3, KNOB 3): past LIVE nothing
 tap GLO
 spin SELECT 1
@@ -89,7 +101,7 @@ spin SELECT 1
 spin K3 2
 expect live_pages 2
 tap HOME
-spin SELECT 1
+tap FX
 expect live_bank 1
 out
 spin SELECT 1

@@ -14,7 +14,7 @@ for f in p.sent:                                               # the script's an
     lines.append(("sysex " + hexs(f)) if f[0] == 0xF0 else "midi USB %02X %02X %02X" % f)
 lines += ["wait 50", "expect root 2", "expect scale 4", "expect live_seen 1", "expect live_val0 64",
           "tap SEL", "spin K1 1", "spin K1 1", "wait 50", "sysex_out",
-          "tap HOME", "spin SELECT 1", "spin SELECT 1", "spin SELECT 1", "spin SELECT 1", "expect live_bank 1",
+          "tap HOME", "tap FX", "expect live_bank 1",
           "spin K1 1", "spin K1 1", "spin K1 1", "spin K4 1", "tap REC", "wait 50"]
 os.makedirs(out, exist_ok=True)
 open(os.path.join(out, "rt.ctl"), "w").write("\n".join(lines) + "\n")

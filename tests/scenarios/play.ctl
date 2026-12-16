@@ -41,14 +41,15 @@ out
 spin K1 -10
 expect_out USB B2 4A 50
 out
-# FX: the next bank (B: 73 72 75 76), attack from 12
-tap FX
+# SELECT: the next bank (B: 73 72 75 76), attack from 12; FX with the Live link off: no Live tab, the bank stays
+spin SELECT 1
 expect bank 1
 spin K1 3
 expect_out USB B2 49 0F
 tap FX
-tap FX
-tap FX
+expect bank 1
+expect live_bank 0
+spin SELECT -1
 expect bank 0
 # ENV held: sustain
 press ENV
