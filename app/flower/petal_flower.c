@@ -46,6 +46,7 @@ static struct {
     char live_name[11][17];            /* 0..3 the knobs' parameters, 4 track, 5 device, 6 scene, 7..10 the values */
     uint16_t live_bar, live_tempo10, live_tcol;   /* Live's song position (bar), tempo x 10, track color (RGB565) */
     uint8_t live_beat, live_pos, live_tflags;     /* live_pos: a position came; live_tflags: LIVE_T_* */
+    uint8_t live_ver, live_state, live_warned;    /* the Remote Script's protocol (0: none said), LIVE_S_*, told once */
     uint8_t live_val[4], live_seen, live_root, live_scale, live_page;
     uint32_t live_hold[4];             /* a knob turned here: Live's echo of it is ignored until then (ms) */
     uint32_t session;
@@ -526,9 +527,10 @@ static void pc_live_send_key(void)
 }
 static void pc_live_hello(void)
 {
-    uint8_t f[6] = {0xF0, 0x7D, 0x50, 0x54, 0x04, 0xF7};
+    uint8_t f[7] = {0xF0, 0x7D, 0x50, 0x54, 0x04, LIVE_PROTO, 0xF7};   /* hello, with the protocol */
     pc.session = plat_usb_session();
-    if (proj.live_link) plat_sysex_send(f, 6);
+    pc.live_ver = pc.live_warned = 0;
+    if (proj.live_link) plat_sysex_send(f, 7);
 }
 static void pc_live_poll(void)
 {
@@ -562,6 +564,16 @@ int app_sysex(const uint8_t *p, uint32_t n)
         pc.live_beat = p[6];
         pc.live_tempo10 = (uint16_t)(p[7] | p[8] << 7);
         pc.live_pos = 1;
+        if (n >= 10) pc.live_state = p[9];          /* (0.7: Live's state) */
+    } else if (p[3] == 0x08 && n >= 5) {          /* the Remote Script's protocol */
+        pc.live_ver = p[4];
+    } else if (p[3] == 0x07 && n >= 5) {          /* what Live did (Undo, Capture ...): across the top bar */
+        char t[21];
+        uint32_t i, k = 0;
+        for (i = 4; i < n && k < 20u; i++)
+            if (p[i] >= 0x20u && p[i] < 0x7Fu) t[k++] = (char)p[i];
+        t[k] = 0;
+        say("LIVE", t);
     } else if (p[3] == 0x06 && n >= 8) {          /* Live's selected track: color (7 bit r g b), flags */
         pc.live_tcol = (uint16_t)((p[4] >> 2) << 11 | (p[5] >> 1) << 5 | (p[6] >> 2));
         pc.live_tflags = p[7];
@@ -570,6 +582,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
         for (i = 5; i < n && k < max; i++)
             if (p[i] >= 0x20u && p[i] < 0x7Fu) pc.live_name[p[4]][k++] = (char)p[i];
         pc.live_name[p[4]][k] = 0;
+        if (pc.live_ver < LIVE_PROTO && !pc.live_warned) {   /* an older Remote Script: once a session */
+            pc.live_warned = 1;
+            warn("UPDATE THE", "REMOTE SCRIPT");
+        }
     }
     return 1;
 }

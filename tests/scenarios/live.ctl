@@ -169,7 +169,7 @@ spin SELECT 1
 spin SELECT 1
 sysex_out
 spin K3 1
-expect_sysex F0 7D 50 54 04 F7
+expect_sysex F0 7D 50 54 04 07 F7
 expect_sysex F0 7D 50 54 01 00 35 15 F7
 sysex_out
 # Live sends D dorian (intervals 0 2 3 5 7 9 10 = 0x2D 0x0D): PETAL takes it, and sends nothing back
@@ -266,6 +266,59 @@ sysex F0 7D 50 54 03 04 42 61 73 73 F7
 wait 2000
 expect live_vlen0 7
 shot live-display.png
+# 0.7: Live's actions on holds (HOME Undo, SEL Redo, ARP Capture, SEQ Session Record): an older Remote Script (no
+# protocol said) gets nothing sent, the hold still takes no page; then with protocol 7 each sends its CC; a tap is the page
+out
+press SEQ
+wait 700
+release SEQ
+wait 30
+expect view 0
+expect_no_out USB BF 75 01
+sysex F0 7D 50 54 08 07 F7
+wait 1400
+press SEQ
+wait 350
+shot live-hold.png
+wait 350
+release SEQ
+wait 30
+expect_out USB BF 75 01
+expect view 0
+out
+press HOME
+wait 700
+release HOME
+expect_out USB BF 72 7F
+out
+press SEL
+wait 700
+release SEL
+expect_out USB BF 73 7F
+expect view 0
+out
+press ARP
+wait 700
+release ARP
+expect_out USB BF 74 7F
+expect view 0
+out
+tap SEQ
+wait 30
+expect view 3
+expect_no_out USB BF 75 01
+tap HOME
+wait 30
+expect view 0
+# Live's answer across the top bar; Live playing and recording: the red dot
+sysex F0 7D 50 54 07 4D 49 44 49 20 63 61 70 74 75 72 65 64 F7
+wait 60
+shot live-answer.png
+wait 1500
+sysex F0 7D 50 54 05 09 00 01 30 09 05 F7
+wait 60
+shot live-rec.png
+sysex F0 7D 50 54 05 09 00 01 30 09 00 F7
 # the key changed here goes to Live: E (root 4), dorian
 tap SEL
 spin K1 1
@@ -279,7 +332,7 @@ usb unplug
 wait 50
 usb plug
 wait 50
-expect_sysex F0 7D 50 54 04 F7
+expect_sysex F0 7D 50 54 04 07 F7
 expect_sysex F0 7D 50 54 01 04 2D 0D F7
 # On + PLAY (KNOB 3 once more): PLAY/STOP is Live's transport on any page; the drums do not start here
 tap EDIT

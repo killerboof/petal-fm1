@@ -13,6 +13,10 @@ The protocol (PETAL firmware, app/chord/petal_chord.c):
               SysEx 03 i text, i 7..10: the knobs' values as Live shows them ("1.2 kHz"),
               SysEx 05 bar(14 bit) beat tempo*10(14 bit): Live's song position and tempo,
               SysEx 06 r g b flags: the selected track's color (7 bit each) and 1 mute, 2 solo, 4 armed, 8 has a color,
+              SysEx 04 [ver] hello from the FM-1, 08 ver this script's protocol back, 07 text what Live did
+              (shown across the FM-1's top bar); SysEx 05 has a last byte, Live's state: 1 playing, 2 Arrangement
+              Record, 4 Session Record, 8 Overdub, 16 metronome,
+              114 / 115 / 116 = 127 Undo / Redo / Capture MIDI, 117 = n Session Record (1 free, 2.. 1, 2, 4, 8 bars),
               113 = 127 quantize the selected clip (to Live's Record Quantization, 1/16 when that is off),
               106 track and 107 scene (65 next, 63 back),
               108 = 127 launch the scene selected, 109 = 127 play / stop, 110 = 127 record (arms the selected track if
@@ -28,6 +32,8 @@ from _Framework.ControlSurface import ControlSurface
 SX = (0xF0, 0x7D, 0x50, 0x54)
 CH = 15
 CC0, CC_TRACK, CC_SCENE, CC_LAUNCH, CC_PLAY, CC_REC, CC_ARM, CC_PAGE, CC_QUANT = 102, 106, 107, 108, 109, 110, 111, 112, 113
+CC_UNDO, CC_REDO, CC_CAPTURE, CC_SREC = 114, 115, 116, 117
+PROTO = 7                              # the link's protocol (the FM-1's LIVE_PROTO): told each other at hello
 PAGES = 4
 HOLD_S = 0.4                           # a knob turned on the FM-1: its value is not sent back until then
 
@@ -79,7 +85,7 @@ class Petal(ControlSurface):
     # ---- MIDI from the FM-1
     def build_midi_map(self, midi_map_handle):
         ControlSurface.build_midi_map(self, midi_map_handle)
-        for cc in range(CC0, CC_QUANT + 1):
+        for cc in range(CC0, CC_SREC + 1):
             Live.MidiMap.forward_midi_cc(self._c_instance.handle(), midi_map_handle, CH, cc)
 
     def receive_midi(self, midi_bytes):
@@ -102,8 +108,14 @@ class Petal(ControlSurface):
             return ControlSurface.handle_sysex(self, midi_bytes)
         cmd = b[4]
         self.log_message("PETAL: SysEx %02X from the FM-1" % cmd)
-        if cmd == 0x04:                    # hello: the FM-1 is there
+        if cmd == 0x04:                    # hello: the FM-1 is there (and, since 0.7, its protocol)
             self._linked = True
+            ver = b[5] if len(b) > 6 else 0
+            if ver != PROTO:
+                self.log_message("PETAL: the FM-1 speaks protocol %d, this Remote Script %d: update the %s" % (
+                    ver, PROTO, "firmware" if ver < PROTO else "Remote Script"))
+                self.show_message("PETAL: update the %s" % ("FM-1's firmware" if ver < PROTO else "Remote Script"))
+            self._send_midi(SX + (0x08, PROTO, 0xF7))
             self._key_sent = self._names_sent = self._page_sent = self._pos_sent = self._tinfo_sent = None
             self._vtxt_sent = [None] * 4
             self._vals_sent = [None] * 4
@@ -138,6 +150,21 @@ class Petal(ControlSurface):
             self._names_sent = None        # (the new page's names and values go to the FM-1 at once)
             self._hold = [0.0] * 4
             self.show_message("PETAL: parameters %d-%d" % (1 + 4 * self._page, 4 + 4 * self._page))
+        elif cc in (CC_UNDO, CC_REDO) and v:
+            undo = cc == CC_UNDO
+            if getattr(song, "can_undo" if undo else "can_redo", False):
+                song.undo() if undo else song.redo()
+                self._say("Undo done" if undo else "Redo done")
+            else:
+                self._say("Nothing to undo" if undo else "Nothing to redo")
+        elif cc == CC_CAPTURE and v:
+            if getattr(song, "can_capture_midi", False):
+                song.capture_midi()
+                self._say("MIDI captured")
+            else:
+                self._say("Nothing to capture")
+        elif cc == CC_SREC and v:
+            self._session_record(song, v)
         elif cc == CC_QUANT and v:
             self._quantize(song)
         elif cc == CC_ARM and v:
@@ -157,21 +184,41 @@ class Petal(ControlSurface):
         self._hold[i] = time.time() + HOLD_S
         self._vals_sent[i] = self._val(p)  # (the FM-1 shows the turn already)
 
+    def _say(self, text):                  # across the FM-1's top bar, and in Live's status bar
+        self._send_midi(SX + (0x07,) + tuple(ascii7(text, 20)) + (0xF7,))
+        self.show_message("PETAL: " + text)
+        self.log_message("PETAL: " + text)
+
+    def _session_record(self, song, v):
+        if getattr(song, "session_record", False):
+            song.session_record = False
+            self._say("Session rec stopped")
+            return
+        bars = (0, 1, 2, 4, 8)[min(4, max(0, v - 1))]
+        try:
+            if bars:                       # (Live: the length in beats)
+                song.trigger_session_record(float(bars * max(1, int(getattr(song, "signature_numerator", 4)))))
+            else:
+                song.trigger_session_record()
+        except Exception as e:             # (no such length here: Session Record as Live's button)
+            self.log_message("PETAL: trigger_session_record: %r" % (e,))
+            song.session_record = True
+        self._say("Rec %d bar%s" % (bars, "" if bars == 1 else "s") if bars else "Session recording")
+
     def _quantize(self, song):
         clip = song.view.detail_clip       # the clip open in Live's Clip View, else the selected slot's
         if clip is None:
             slot = song.view.highlighted_clip_slot
             clip = slot.clip if slot is not None and slot.has_clip else None
         if clip is None:
-            self.show_message("PETAL: no clip selected to quantize")
-            self.log_message("PETAL: QUANTIZE: no clip")
+            self._say("No clip selected")
             return
         rq = Live.Song.RecordingQuantization
         grid = song.midi_recording_quantization
         if grid == rq.rec_q_no_q:          # Record Quantization off: 1/16
             grid = rq.rec_q_sixtenth
         clip.quantize(grid, 1.0)
-        self.show_message("PETAL: quantized %s" % clip.name)
+        self._say("Quantized")
         self.log_message("PETAL: QUANTIZE: %s to %s" % (clip.name, grid))
 
     @staticmethod
@@ -193,7 +240,10 @@ class Petal(ControlSurface):
             n = max(1, int(getattr(song, "signature_numerator", 4)))
             t = max(0.0, float(song.current_song_time))
             bar, beat = int(t // n) + 1, int(t % n) + 1
-        return (max(1, min(16383, bar)), max(1, min(127, beat)), max(0, min(16383, int(round(song.tempo * 10)))))
+        st = (1 if song.is_playing else 0) | (2 if song.record_mode else 0) | \
+             (4 if getattr(song, "session_record", False) else 0) | \
+             (8 if getattr(song, "arrangement_overdub", False) else 0) | (16 if getattr(song, "metronome", False) else 0)
+        return (max(1, min(16383, bar)), max(1, min(127, beat)), max(0, min(16383, int(round(song.tempo * 10)))), st)
 
     @staticmethod
     def _track_info(t):
@@ -329,8 +379,9 @@ class Petal(ControlSurface):
         pos = self._position(song)
         if force or pos != self._pos_sent:
             self._pos_sent = pos
-            bar, beat, t10 = pos
-            self._send_midi(SX + (0x05, bar & 0x7F, (bar >> 7) & 0x7F, beat & 0x7F, t10 & 0x7F, (t10 >> 7) & 0x7F, 0xF7))
+            bar, beat, t10, st = pos
+            self._send_midi(SX + (0x05, bar & 0x7F, (bar >> 7) & 0x7F, beat & 0x7F, t10 & 0x7F, (t10 >> 7) & 0x7F,
+                                  st, 0xF7))
         tinfo = self._track_info(t)
         if force or tinfo != self._tinfo_sent:
             self._tinfo_sent = tinfo

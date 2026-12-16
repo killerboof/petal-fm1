@@ -61,6 +61,13 @@ class Song:
                                        highlighted_clip_slot=None)
         s.midi_recording_quantization = 0
         s.tempo, s.current_song_time, s.signature_numerator = 120.0, 0.0, 4
+        s.session_record = s.metronome = s.arrangement_overdub = False
+        s.can_undo = s.can_redo = s.can_capture_midi = False
+        s.undos = s.redos = s.captures = 0; s.srec = []
+    def undo(s): s.undos += 1
+    def redo(s): s.redos += 1
+    def capture_midi(s): s.captures += 1
+    def trigger_session_record(s, length=None): s.srec.append(length); s.session_record = True
     @property
     def scale_name(s): return s._scale
     @scale_name.setter
@@ -87,14 +94,18 @@ for live12 in (True, False):
     song = Song(live12); c = types.SimpleNamespace(song_=song, handle=lambda: 7)
     p = Petal(c); p.sent.clear(); fwd.clear()
     p.build_midi_map(1)
-    check(fwd == [(15, cc) for cc in range(102, 114)], "the FM-1's controllers forwarded: channel 16, CC 102..113")
+    check(fwd == [(15, cc) for cc in range(102, 118)], "the FM-1's controllers forwarded: channel 16, CC 102..117")
     p.update_display(); check(p.sent == [], "nothing sent before the FM-1 says hello")
     p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 0xF7))
+    check((0xF0,0x7D,0x50,0x54,0x08,7,0xF7) in p.sent, "hello: the script's protocol (7) back")
+    check(any("update the FM-1's firmware" in m for m in p.msgs), "an FM-1 hello without a protocol: update the firmware, said")
     maj = mask_of((0,2,4,5,7,9,11))
     check((0xF0,0x7D,0x50,0x54,0x02,0,maj & 0x7F,maj >> 7,0xF7) in p.sent, "hello: Live's key back (C major)")
     names = [s for s in p.sent if s[:5] == (0xF0,0x7D,0x50,0x54,0x03) and s[5] < 7]
     check(len(names) == 7 and bytes(names[0][6:-1]) == b"Filter Freq" and bytes(names[4][6:-1]) == b"Chords"
           and bytes(names[5][6:-1]) == b"Wavetable" and bytes(names[6][6:-1]) == b"Intro", "hello: the 7 names")
+    p.msgs.clear(); p.receive_midi((0xF0, 0x7D, 0x50, 0x54, 0x04, 7, 0xF7))
+    check(not any("update" in m for m in p.msgs), "the same protocol: nothing said")
     check((0xBF,102,64) in p.sent and (0xBF,105,42) in p.sent, "hello: the values (Filter Freq half way: 64; Mode 1 of 0..3: 42)")
     p.sent.clear(); p.update_display(); check(p.sent == [], "nothing changed: nothing sent")
     # the knobs
@@ -140,14 +151,30 @@ for live12 in (True, False):
           "knob values as Live shows them: %r" % vt)
     p.sent.clear(); p.update_display(); check(not any(s[:5] == (0xF0,0x7D,0x50,0x54,0x03) for s in p.sent), "no change: nothing resent")
     song.current_song_time = 9.0; song.tempo = 98.5; p.sent.clear(); p.update_display()
-    check((0xF0,0x7D,0x50,0x54,0x05,3,0,2,985 & 0x7F,985 >> 7,0xF7) in p.sent, "position bar 3 beat 2, tempo 98.5")
+    check((0xF0,0x7D,0x50,0x54,0x05,3,0,2,985 & 0x7F,985 >> 7,0,0xF7) in p.sent, "position bar 3 beat 2, tempo 98.5, stopped")
+    song.is_playing = True; song.session_record = True; song.metronome = True; p.sent.clear(); p.update_display()
+    check((0xF0,0x7D,0x50,0x54,0x05,3,0,2,985 & 0x7F,985 >> 7,1 | 4 | 16,0xF7) in p.sent, "Live's state: playing, Session Record, metronome")
+    song.is_playing = False; song.session_record = False; song.metronome = False
     song.current_song_time = 0.0; song.tempo = 120.0
     t0 = song.visible_tracks[0]; t0.mute = True; t0.solo = True; p.sent.clear(); p.update_display()
     check((0xF0,0x7D,0x50,0x54,0x06,0xFF >> 1,0x80 >> 1,0x40 >> 1,1 | 2 | 8,0xF7) in p.sent, "track color and mute, solo")
     t0.mute = t0.solo = False; p.update_display()
+    # Undo / Redo (114, 115), Capture MIDI (116), Session Record (117), each answered with SysEx 07
+    said = lambda: [bytes(x[5:-1]) for x in p.sent if x[:5] == (0xF0,0x7D,0x50,0x54,0x07)]
+    p.sent.clear(); song.can_undo = False; p.receive_midi((0xBF, 114, 127)); check(said() == [b"Nothing to undo"], "Undo, nothing: said")
+    song.can_undo = True; p.sent.clear(); p.receive_midi((0xBF, 114, 127)); check(song.undos == 1 and said() == [b"Undo done"], "Undo: Live's undo")
+    song.can_redo = True; p.sent.clear(); p.receive_midi((0xBF, 115, 127)); check(song.redos == 1 and said() == [b"Redo done"], "Redo")
+    song.can_capture_midi = False; p.sent.clear(); p.receive_midi((0xBF, 116, 127)); check(said() == [b"Nothing to capture"], "Capture, nothing played")
+    song.can_capture_midi = True; p.sent.clear(); p.receive_midi((0xBF, 116, 127)); check(song.captures == 1 and said() == [b"MIDI captured"], "Capture MIDI")
+    p.sent.clear(); p.receive_midi((0xBF, 117, 4)); check(song.srec == [16.0] and said() == [b"Rec 4 bars"], "Session Record, 4 bars (in 4/4: 16 beats)")
+    song.session_record = True; p.sent.clear(); p.receive_midi((0xBF, 117, 1)); check(not song.session_record and said() == [b"Session rec stopped"], "again: stopped")
+    p.sent.clear(); p.receive_midi((0xBF, 117, 1)); check(song.srec[-1] is None and said() == [b"Session recording"], "free length")
+    song.session_record = False
     # quantize the selected clip (CC 113)
     p.msgs.clear(); p.receive_midi((0xBF, 113, 127))
-    check(any("no clip" in m for m in p.msgs), "CC 113, no clip selected: said so, nothing else")
+    check(any("no clip" in m.lower() for m in p.msgs), "CC 113, no clip selected: said so, nothing else")
+    check(any(x[:5] == (0xF0,0x7D,0x50,0x54,0x07) and bytes(x[5:-1]) == b"No clip selected" for x in p.sent),
+          "and told the FM-1 (SysEx 07)")
     slot_clip = Clip("Slot clip"); song.view.highlighted_clip_slot = types.SimpleNamespace(has_clip=True, clip=slot_clip)
     p.receive_midi((0xBF, 113, 127)); check(slot_clip.quantized == [(5, 1.0)], "the selected slot's clip: to 1/16 (Record Quantization off)")
     dc = Clip("Detail clip"); song.view.detail_clip = dc; song.midi_recording_quantization = 2

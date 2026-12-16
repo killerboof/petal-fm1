@@ -23,16 +23,17 @@ PETAL turns a pocket keyboard into a Live controller. Start, stop and record fro
 - **Transport.** PLAY and REC run Live from any page; REC arms a track for you, or on the LIVE bank arms the track you picked.
 - **Devices.** Four knobs and four pages reach the selected device's first 16 parameters, with names and values as Live shows them ("1.2 kHz", "-6.0 dB").
 - **Session.** Step through tracks, launch the selected scene, and quantize the selected clip without touching the mouse.
-- **On screen.** Live's song position and tempo, and the selected track's color with its arm, solo and mute state.
+- **On screen.** Live's song position and tempo, a red dot while Live records, and the selected track's color with its arm, solo and mute state.
 - **In sync.** Key and scale follow Live 12 both ways; tempo and start follow Live's sync.
 - **Three parts.** Chords, a bass line and drums, each on its own channel and track.
+- **Quick actions.** Hold HOME, SEL, ARP or SEQ for Undo, Redo, Capture MIDI and Session Record. A line fills across the top bar while you hold, and Live's answer ("MIDI captured", "Nothing to undo") shows when it's done. Taps work as before.
 - **Themes.** Graphite, Slate, Paper, Midnight and Petal.
 
 ## Quick start
 
 <img src="docs/images/setup.png" alt="Three steps: install, Remote Script, link on" width="100%">
 
-**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.6.0.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
+**1. Install the firmware.** Install PETAL from The Firmware Hub, or download **petal-0.7.0.fwsc** from [Releases](../../releases/latest) and flash it. Plug the FM-1 in by USB and allow MIDI when the browser asks.
 
 **2. Add the Remote Script.** On this page press **Code**, then **Download ZIP**, and unzip it. Quit Live, then in Terminal:
 
@@ -53,13 +54,17 @@ cp -R ~/Downloads/petal-fm1-petal/live/PETAL ~/Music/Ableton/"User Library"/"Rem
 |---|---|---|
 | PLAY | Play / stop | Live link On+PLAY, any page |
 | REC | Arm the selected track (if none is armed) and record; again: stop recording | Live link On+PLAY. Hold: all notes off |
-| REC (tap) | Arm or disarm the selected track. A `*` before the track name on the FM-1 means armed | On the LIVE knob bank. Hold: all notes off |
+| REC (tap) | Arm or disarm the selected track. An **R** badge beside the track name on the FM-1 means armed | On the LIVE knob bank. Hold: all notes off |
 | PRESETS | Select track | Any page but the LIVE bank |
 | ALGORITHM | Select track | On the LIVE knob bank |
 | SAVE | Tap: launch the selected scene. Hold 1 second: quantize the selected clip (to Live's Record Quantization, or 1/16 if that is off) | On the LIVE knob bank |
 | KNOB 1-4 | Four of the selected device's parameters | On the LIVE knob bank |
 | PRESETS | Page of parameters: 1-4, 5-8, 9-12, 13-16. A new device starts on page 1 | On the LIVE knob bank |
 | KNOB 1-4 | 16 controllers for MIDI Map | Banks A to D |
+| HOME (hold) | Undo | Live link on, any page. A tap still goes to Play |
+| SEL (hold) | Redo | Live link on, any page. A tap still opens Keys |
+| ARP (hold) | Capture MIDI (what you just played becomes a clip) | Live link on, any page. A tap still opens ARP |
+| SEQ (hold) | Session Record on or off, for the length set on the MIDI page (Rec length: Free, 1, 2, 4 or 8 bars) | Live link on, any page. A tap still opens SEQ |
 | Black keys | Chord buttons | Tap to latch, hold several to combine |
 | White keys | Notes in your key and scale | |
 | LFO | Lock on / off | Hold: mod wheel |
@@ -140,9 +145,9 @@ The PETAL folder must be at `~/Music/Ableton/User Library/Remote Scripts/PETAL` 
 Live is not hearing the FM-1. Check the Control Surface's Input and Output are the FM-1 and **Remote** is on for both ports, then unplug the FM-1 and plug it in again: PETAL says hello on every new connection.
 </details>
 
-<details><summary><b>The LIVE bank knobs do nothing, or jump</b></summary>
+<details><summary><b>The FM-1 says "Update the Remote Script", or Live says "Update the FM-1's firmware"</b></summary>
 
-The firmware and the Remote Script of the same version go together (since 0.4.9 the knobs send turns, not positions; 0.5.0 adds the pages). Copy the Remote Script from the same release (step 2 above) and restart Live. A Live log line `PETAL: CC 102 = 65` means Live hears the knob.
+From 0.7 on, the FM-1 and the Remote Script check each other's version when they link. Install the Remote Script and the firmware from the same release (step 2 above) and restart Live. Until then the FM-1 keeps working, but the newer Live features stay off. A Live log line `PETAL: CC 102 = 65` means Live hears the knobs.
 </details>
 
 <details><summary><b>PLAY or REC does nothing in Live</b></summary>

@@ -127,6 +127,10 @@ static struct {
     uint8_t lfo_down, lfo_mod;         /* LFO: down since lfo_t; past LFO_HOLD_MS it is the mod wheel (else a tap: LOCK) */
     uint8_t rec_down, rec_held;        /* REC with the link On+PLAY: down since rec_t; past REC_HOLD_MS all notes off */
     uint8_t rec_arm;                   /* .. pressed in the LIVE bank: a tap arms the track selected */
+    int8_t hold_b;                     /* Live link on: HOME, SEL, ARP or SEQ down since hold_t (held: Live's Undo, Redo,
+                                        * Capture, Session Record; let go before: the page, as always) */
+    uint8_t hold_done;
+    uint32_t hold_t;
     uint32_t rec_t;
     uint32_t lfo_t;
     uint8_t last_vel;                  /* the last note's velocity from the keys (Touch shows it) */
@@ -493,13 +497,13 @@ enum { K_VAL0, K_VAL1, K_VAL2, K_VAL3, K_CC0, K_CC1, K_CC2, K_CC3, K_ROOT, K_SCA
        K_TEMPO, K_TOUCH, K_CURVE, K_ATM, K_ATS, K_DEV, K_BT,
        K_LAYOUT, K_OCT, K_GATE, K_CHCH, K_BASS, K_BASSCH, K_LOCK,
        K_KEYMODE, K_CKEYS, K_VSTYLE, K_VROT, K_PSTYLE, K_BOCT, K_SECRET, K_NAMES, K_PRATE, K_PK3,
-       K_RAWCH, K_TIGHT, K_LINK, K_SWING, K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3, K_LV0, K_LV1, K_LV2, K_LV3, K_THEME, K_NONE };
+       K_RAWCH, K_TIGHT, K_LINK, K_SWING, K_DVEL0, K_DVEL1, K_DVEL2, K_DVEL3, K_LV0, K_LV1, K_LV2, K_LV3, K_THEME, K_RECLEN, K_NONE };
 static const uint8_t VIEW_KNOB[NVIEWS][4] = {
     {K_VAL0, K_VAL1, K_VAL2, K_VAL3},
     {K_ROOT, K_SCALE, K_LAYOUT, K_KEYMODE},     /* Keys: key, scale, algorithm, Quantize; SELECT: the next page */
     {K_AMODE, K_PRATE, K_PK3, K_GATE},           /* Perform: mode, rate, octaves, gate (strum: ms); SELECT: latch */
     {K_STEPS, K_HITS, K_ROT, K_NOTE},
-    {K_CHCH, K_BASSCH, K_SEQCH, K_NONE},         /* MIDI: the chord, bass and drum channels (no programs: MIDI only) */
+    {K_CHCH, K_BASSCH, K_SEQCH, K_RECLEN},       /* MIDI: the chord, bass and drum channels; Live's Session Record length */
     {K_TEMPO, K_CLOCK, K_MASTER, K_GLOW},
 };
 static const uint8_t TOUCH_KNOB[4] = {K_TOUCH, K_CURVE, K_ATM, K_ATS};   /* Setup's second page */
@@ -618,6 +622,7 @@ static int knob_get(int k)
     case K_DEV: return btdev_pick();
     case K_BT: return !proj.ble_off;
     case K_THEME: return proj.theme < NTHEMES ? proj.theme : 0;
+    case K_RECLEN: return proj.rec_len <= 4u ? proj.rec_len : 0;
     default: return 0;
     }
 }
@@ -639,6 +644,7 @@ static void knob_range(int k, int *lo, int *hi)
     case K_DVEL0: case K_DVEL1: case K_DVEL2: case K_DVEL3: *lo = 1; *hi = 127; break;
     case K_LV0: case K_LV1: case K_LV2: case K_LV3: *hi = 127; break;
     case K_THEME: *hi = NTHEMES - 1; break;
+    case K_RECLEN: *hi = 4; break;
     case K_KEYMODE: *hi = 2; break;
     case K_CKEYS: *hi = CF_NTYPES - 1; break;
     case K_PSTYLE: *hi = CF_NADDS - 1; break;
@@ -680,7 +686,7 @@ static void knob_name(int k, char *b)
                                     "Quantize", "Type", "Voicing", "Inversion", "Adds", "Bass oct",
                                     "Bass note", "Btn octave", "Rate", "Octaves", "Keys ch", "Rec tight", "Live link",
                                     "Swing", "Kick vel", "Snare vel", "Hat vel", "Tom vel", "Live 1", "Live 2", "Live 3",
-                                    "Live 4", "Theme"};
+                                    "Live 4", "Theme", "Rec length"};
     if (k <= K_VAL3)
         put_u(put_s(b, "CC "), proj.cc[proj.bank][k - K_VAL0]);
     else if (k <= K_CC3)
@@ -740,6 +746,7 @@ static void knob_text(int k, char *b)
     case K_TOUCH: put_s(b, v ? "Keys" : "Fixed"); break;
     case K_BT: put_s(b, v ? "On" : "Off"); break;
     case K_THEME: put_s(b, THEME_NAME[v]); break;
+    case K_RECLEN: { static const char *const RL[5] = {"Free", "1 bar", "2 bars", "4 bars", "8 bars"}; put_s(b, RL[v]); } break;
     case K_DEV:
         if (btdev_busy())
             put_s(b, btdev_name());      /* the one connected, or being connected */
@@ -891,6 +898,7 @@ static void knob_set(int k, int v)
         case K_CURVE: proj.vel_curve = (int8_t)v; touch_apply(); break;
         case K_ATS: proj.at_sens = (int8_t)v; break;
         case K_DEV: btdev_choose(v); return;      /* (a choice, not a setting) */
+        case K_RECLEN: proj.rec_len = (uint8_t)v; break;   /* (hold SEQ: Live's Session Record, this long) */
         case K_THEME:                    /* the screen's colours: every band drawn again */
             proj.theme = (uint8_t)v;
             memset(ui.sig, 0xA5, sizeof ui.sig);
@@ -962,8 +970,16 @@ static void bank_to(int b)                     /* the knob bank, with a word on 
     mark_dirty();
 }
 
+#define ACTION_HOLD_MS 600u             /* HOME, SEL, ARP, SEQ held this long with the Live link on: Live's action */
+#define HOLD_SHOW_MS 150u               /* .. and the top bar's progress line shows after this (not for taps) */
+static int live_hold_button(int b) { return b == B_HOME || b == B_SEL || b == B_ARP || b == B_SEQ; }
 static void button_down(int b)
 {
+    if (proj.live_link && live_hold_button(b)) {
+        ui.hold_b = (int8_t)b;
+        ui.hold_done = 0;
+        ui.hold_t = plat_ms();
+    }
     switch (b) {
     case B_ENV: {                        /* a second press within ENV_TAP_MS locks; a press when locked unlocks */
         uint32_t now = plat_ms();
@@ -1021,6 +1037,13 @@ static void button_down(int b)
 
 static void button_up(int b)
 {
+    if (b == ui.hold_b) {                        /* held long enough: the action happened; no page change */
+        int done = ui.hold_done;
+        ui.hold_b = -1;
+        ui.hold_done = 0;
+        if (done)
+            return;
+    }
     switch (b) {
     case B_ENV:
         if (ui.sus_lock)
@@ -1242,6 +1265,19 @@ static void input(void)
         if (plat_ble_state() == BLE_OFF) {
             plat_ble_start();
             say("BLUETOOTH", "STARTING");
+        }
+    }
+    if (ui.hold_b >= 0 && !ui.hold_done && (btn >> ui.hold_b & 1u) && plat_ms() - ui.hold_t >= ACTION_HOLD_MS) {
+        static const char *const WHAT[4] = {"UNDO", "REDO", "CAPTURE MIDI", "SESSION RECORD"};
+        int i = ui.hold_b == B_HOME ? 0 : ui.hold_b == B_SEL ? 1 : ui.hold_b == B_ARP ? 2 : 3;
+        ui.hold_done = 1;
+        if (pc.live_ver < LIVE_PROTO) {          /* no Remote Script that knows it: said, nothing sent */
+            warn(pc.live_seen ? "UPDATE THE" : "LIVE", pc.live_seen ? "REMOTE SCRIPT" : "NOT LINKED");
+        } else {
+            static const uint8_t CC[4] = {LIVE_CC_UNDO, LIVE_CC_REDO, LIVE_CC_CAPTURE, LIVE_CC_SREC};
+            pc_live_cc_out(CC[i], i == 3 ? proj.rec_len + 1u : 127u);
+            put_s(put_s(ui.last, "Live: "), WHAT[i]);
+            say("LIVE", WHAT[i]);                /* (Live's answer, SysEx 07, follows: what it did) */
         }
     }
     if (ui.view == V_PLAY && ui.live_bank && (btn >> B_SAVE & 1u) && !ui.save_long &&
@@ -1468,6 +1504,18 @@ static int lit(int p, int out) { return plat_midi_ago(p, out) < FLASH_MS; }
 /* the top bar (X0X's): the page's name, on Play the knob bank in a chip; the channel in the middle;
  * Bluetooth, the tempo and the play triangle on the right, a dot while unsaved. A message takes the bar. */
 static int live_pos(void) { return proj.live_link && pc.live_seen && pc.live_pos; }   /* Live's position to show */
+#define K_REC RGB(235, 64, 52)                   /* Live recording: the same red on every theme */
+static int hold_progress(void)                   /* a Live hold under way: 1..24 (the top bar's line), else 0 */
+{
+    uint32_t t;
+    if (ui.hold_b < 0 || ui.hold_done)
+        return 0;
+    t = plat_ms() - ui.hold_t;
+    if (t < HOLD_SHOW_MS)
+        return 0;
+    t = (t - HOLD_SHOW_MS) * 24u / (ACTION_HOLD_MS - HOLD_SHOW_MS);
+    return (int)(t > 24u ? 24u : t + 1u);
+}
 static void draw_header(void)
 {
     char t[24];
@@ -1482,7 +1530,8 @@ static void draw_header(void)
     if (bs == BLE_STARTING)
         h = hash(h, ui.frame / 8u);
     if (live_pos())
-        h = hash(hash(h, (uint32_t)pc.live_bar << 8 | pc.live_beat), pc.live_tempo10);
+        h = hash(hash(h, (uint32_t)pc.live_bar << 8 | pc.live_beat), pc.live_tempo10 | (uint32_t)pc.live_state << 16);
+    h = hash(h, (uint32_t)hold_progress());
     if (h == ui.sig[0])
         return;
     ui.sig[0] = h;
@@ -1493,6 +1542,8 @@ static void draw_header(void)
         cv_round(0, 0, 240, HDR_H - 1, 4, K_HOT);
         x = cv_text(120 - w / 2, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg[0], K_ON_HOT);
         cv_text(x + 8, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg[1], K_ON_HOT);
+        if (hold_progress())                     /* (a hold filling over a message: in the message's ink) */
+            cv_rect(0, HDR_H - 3, hold_progress() * 10, 3, K_ON_HOT);
         cv_blit(0, 0);
         return;
     }
@@ -1518,7 +1569,18 @@ static void draw_header(void)
         put_u(t, proj.tempo);
     x = 212 - text_w(&FONT_S, t);
     cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, t, live_pos() ? K_TEXT : proj.clock == CLK_EXT ? K_COOL_D : ui.playing ? K_TEXT : K_DIM);
-    play_icon(217, 4, ui.playing ? (beat ? K_HOT : K_TEXT) : K_LINE);
+    if (live_pos()) {                            /* Live's own: playing, and recording (a red dot) */
+        int lp = (pc.live_state & LIVE_S_PLAY) != 0;
+        play_icon(217, 4, lp ? (pc.live_beat & 1u ? K_HOT : K_TEXT) : K_LINE);
+        if (pc.live_state & (LIVE_S_REC | LIVE_S_SREC)) {
+            cv_round(x - 12, 6, 8, 8, 4, K_REC);
+            x -= 12;                             /* (Bluetooth's chip moves over) */
+        }
+    } else {
+        play_icon(217, 4, ui.playing ? (beat ? K_HOT : K_TEXT) : K_LINE);
+    }
+    if (hold_progress())                         /* a Live hold filling: let go before it ends for the page */
+        cv_rect(0, HDR_H - 3, hold_progress() * 10, 3, K_HOT);
     if (ui.dirty)
         dot(233, 9, 1, K_DIM);
     if (bs != BLE_OFF) {                         /* Bluetooth: connected, waiting, starting (blinks), failed */
@@ -2276,7 +2338,7 @@ static void footer_text(const char **a, const char **b, const char **c)
 static int knob_switch(int k)                    /* a few named positions: pips, not an arc */
 {
     return k == K_ARP || k == K_LAYOUT || k == K_BASS || k == K_LOCK || k == K_TIGHT || k == K_CLOCK || k == K_GLOW || k == K_AOCT ||
-           k == K_TOUCH || k == K_ATM || k == K_BT || k == K_THEME;
+           k == K_TOUCH || k == K_ATM || k == K_BT || k == K_THEME || k == K_RECLEN;
 }
 
 static void draw_knobs(void)
@@ -2957,6 +3019,7 @@ void ui_init(void)
 {
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
+    ui.hold_b = -1;
     ui.master_sent = -1;
     ui.master_raw = (int32_t)plat_master();
     lcd_fill(0, 0, 240, 240, K_BG);

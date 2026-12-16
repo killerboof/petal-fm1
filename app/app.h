@@ -39,6 +39,16 @@ void ctl_send(uint32_t pkt, uint32_t to);   /* to: TO_USB | TO_BLE (and TO_SYNTH
 #define LIVE_CC_PAGE 112u                /* the Live bank's page 0..3 (the device's parameters 1-4, 5-8, 9-12, 13-16):
                                           * both ways, the FM-1 turning it, Live answering on hello and a new device */
 #define LIVE_PAGES 4u
+#define LIVE_PROTO 7u                    /* the link's protocol: hello carries it both ways (SysEx 04 ver / 08 ver) */
+#define LIVE_CC_UNDO 114u                /* 127: Live's Undo; Live answers with SysEx 07 text (what it did) */
+#define LIVE_CC_REDO 115u                /* 127: Redo */
+#define LIVE_CC_CAPTURE 116u             /* 127: Capture MIDI */
+#define LIVE_CC_SREC 117u                /* Session Record: 1 free length, 2.. 1, 2, 4, 8 bars (proj.rec_len + 1) */
+#define LIVE_S_PLAY 1u                   /* Live's state (SysEx 05's last byte): playing, Arrangement Record, */
+#define LIVE_S_REC 2u                    /* Session Record, Overdub, the metronome */
+#define LIVE_S_SREC 4u
+#define LIVE_S_OVERDUB 8u
+#define LIVE_S_METRO 16u
 #define LIVE_T_MUTE 1u                   /* Live's selected track (SysEx 06's flags): muted, soloed, armed, has a color */
 #define LIVE_T_SOLO 2u
 #define LIVE_T_ARM 4u
@@ -102,7 +112,8 @@ typedef struct {
     uint8_t swing;                       /* the drums' off-beat 16ths: 0 straight, 1..3 (58, 67, 75 %) */
     uint8_t drum_vel[NTRACKS];           /* each drum track's velocity 1..127 */
     uint8_t theme;                       /* PETAL 0.6: the screen's colours (ui.c THEMES; 0 Graphite) */
-    uint8_t rsv[8];                      /* room to grow */
+    uint8_t rec_len;                     /* PETAL 0.7: Session Record's length: 0 free, 1..4: 1, 2, 4, 8 bars */
+    uint8_t rsv[7];                      /* room to grow */
 } project_t;
 
 extern project_t proj;

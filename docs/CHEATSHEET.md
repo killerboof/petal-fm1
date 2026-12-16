@@ -32,7 +32,7 @@
 | SEL again | Voice & bass | Bass | Bass octave | Voicing | Button octave | next page |
 | **ARP** | Perform | Mode | Rate | Octaves | Gate (strum: ms between notes) | latch |
 | **SEQ** | Drums | Steps | Hits | Rotate | Note | track |
-| **EDIT** | MIDI 1 | Chord channel | Bass channel | Drum channel | | next page |
+| **EDIT** | MIDI 1 | Chord channel | Bass channel | Drum channel | Rec length (Session Record) | next page |
 | | MIDI 2 · Ableton Live | Keys channel | Record tight | **Live link** | Swing | next page |
 | | MIDI 3 · Drums | Kick velocity | Snare velocity | Hat velocity | Tom velocity | next page |
 | **GLO** | Setup | Tempo | Clock | MASTER | Glow | next page |
@@ -53,7 +53,9 @@ Turn **SELECT** past bank D on the Play page (Live link on):
 | ALGORITHM | select track |
 | SAVE | tap: launch the selected scene; hold 1 s: quantize the selected clip |
 
-While linked, the top bar shows Live's position (bar.beat) and tempo, and the status line shows the selected track with its color and **R** (armed), **S** (solo), **M** (muted).
+**Quick actions** (Live link on, any page; taps work as before): hold **HOME** Undo, **SEL** Redo, **ARP** Capture MIDI, **SEQ** Session Record. A line fills across the top bar while you hold; Live's answer shows when it's done.
+
+While linked, the top bar shows Live's position (bar.beat), tempo and a red dot while Live records, and the status line shows the selected track with its color and **R** (armed), **S** (solo), **M** (muted).
 
 ## Chords, in detail
 
